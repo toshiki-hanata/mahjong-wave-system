@@ -57,3 +57,10 @@
 READY後に固定URLを新Previewへaliasし、未認証401・STAFF/MANAGER403・OWNER操作・CSV・印刷・営業基本処理を再確認。個別Previewホストは設定されたOriginと異なるため、操作には固定URLを使う。不具合は直前のPreview dpl_GWa3f26fg42zHWh6hzXBwF3UwRnW（https://mahjong-wave-trial-i1l7ym6rl-tsudatsu-diet.vercel.app）へaliasを戻す。追加テーブルは削除せず保持する。DB復旧は営業入力の停止・対象時点と差分の確認・隔離復元の検証をして判断する。分岐を作っただけで復元試験成功とはしない。
 
 公開元コピー・manifest・画像・架空CSV・検証記録はGit外 `cleanup-daily-report-work`、正本はDesktopのリポジトリ。元の96画面モック/PDFは保持し、モックのWeb公開は再開していない。Gitの共有先は作業ブランチcodex/mobile-reception。mainへの反映・履歴の強制書換えは行わない。
+
+
+## 2026-11-22 写真との項目照合
+
+[22項目の照合結果](DAILY_REPORT_IMAGE_AUDIT.md)を追加。基本の勤務/アウト/来店/フリー/入出金はあるが、紙と同じ区分別合計、ゲストアウト、セットの利用明細、商品/タバコの数量/在庫、卓別4人/着順、サービス特典の対象/件数、番責/全体メモには不足がある。
+
+本人確認のメンバーアウトは「出金−戻し」であり、給与支払額を含めない。現行の現金支出合計とは別の意味で、紙の欄と置き換えない。確認した仕様を記録した段階で、この不足を改修・デプロイしたとは扱わない。
