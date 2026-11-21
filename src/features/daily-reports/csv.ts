@@ -1,3 +1,4 @@
+import { serviceDetailText } from "./service-detail";
 import type { DailyReport } from "./queries";
 import { CASH_KINDS, type CashKind, type PayRule } from "./policy";
 import { businessLocalDateTime } from "@/features/business-days/business-day-time";
@@ -20,7 +21,7 @@ export function dailyReportCsv(report:DailyReport):string{
   row("区分別集計","メンバーアウト（出金−戻し）",{11:report.cashSummary.memberOutYen,21:"給与支払記録を含めない差引額",22:"差引表示・元の出金/戻しと重ねて合算しない"});
   for(const l of report.labor)row("勤務・給与集計",l.name,{5:l.workedMinutes,6:l.paidMinutes,8:l.grossYen,9:l.outYen,10:l.returnedYen,11:l.netOutYen,12:l.payableYen,13:l.paidYen,14:l.balanceYen,22:l.pending?"勤務未確定":"日報参考計算"});
   for(const s of report.shifts){const p=s.ruleSnapshot as PayRule,rest=(s.breaks as {start:string;end:string}[]).map(b=>at(new Date(b.start))+"～"+at(new Date(b.end))).join("／");row("勤務明細",s.workerName,{3:at(s.startedAt),4:at(s.endedAt),5:s.wage?.workedMinutes,6:s.wage?.paidMinutes,7:p.hourlyRateYen,8:s.wage?.grossYen,21:"深夜"+(s.wage?.nightMinutes??0)+"分（加算"+(p.nightRateBps/100)+"％）／時間外"+(s.wage?.overtimeMinutes??0)+"分（基準"+p.overtimeAfterMinutes+"分・加算"+(p.overtimeRateBps/100)+"％）／"+(s.statutoryHoliday?"法定休日":"通常日")+"（休日加算"+(p.holidayRateBps/100)+"％）／"+(p.roundingMode==="CEIL_15"?"支給計算15分切上げ":"丸めなし")+"／休憩："+(rest||"記録なし"),22:s.voidedAt?"取消（集計対象外）":s.endedAt?"退勤済み":"未退勤"});}
-  for(const c of report.cash){const kind=CASH_KINDS[c.kind as CashKind];row("入出金明細",c.workerName??kind.label,{3:at(c.occurredAt),15:kind.direction==="IN"?c.amountYen:"",16:kind.direction==="OUT"?c.amountYen:"",21:kind.label+"／"+c.description+(c.voidReason?"／取消理由："+c.voidReason:""),22:c.voidedAt?"取消（集計対象外）":"有効"});}
+  for(const c of report.cash){const kind=CASH_KINDS[c.kind as CashKind];row("入出金明細",c.workerName??kind.label,{3:at(c.occurredAt),15:kind.direction==="IN"?c.amountYen:"",16:kind.direction==="OUT"?c.amountYen:"",21:kind.label+"／"+c.description+(c.kind==="SERVICE_REFUND"?"／"+serviceDetailText(c.serviceDetails):"")+(c.voidReason?"／取消理由："+c.voidReason:""),22:c.voidedAt?"取消（集計対象外）":"有効"});}
   for(const g of report.games)row("フリー明細",g.tableSession.mahjongTable.name,{3:at(g.effectiveAt),17:g.freeGamePriceYen,18:1,21:g.sequenceNumber+"本目／結果日時（集計基準）／"+g.results.map(r=>r.rank+"位："+r.customer.internalName+"（"+r.customer.customerCode+"）").join("／"),22:g.freeGamePriceYen===null?"単価未記録":"確定"});
   for(const v of report.visits)row("来店明細",v.customer.internalName,{3:at(v.checkedInAt),4:at(v.checkedOutAt),20:v.customer.customerCode,22:v.checkedOutAt?"退店済み":"来店中"});
   row("注記","CSVの集計行",{21:"集計・区分別集計と各明細は同じ金額を含みます。金額列全体をSUMせず、区分で対象行を選んでください。"});

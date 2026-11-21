@@ -73,7 +73,10 @@ export async function recordReportCash(db:Pick<PrismaClient,"$transaction">,raw:
     if(CASH_KINDS[input.kind].worker&&!worker)throw new ReportError("対象の従業員を確認してください。");
     if(worker)await ensureOutBalance(tx,actor,day.id,worker.id,input);
     if(await tx.dailyReportCashEntry.count({where:{storeId:actor.storeId,businessDayId:day.id}})>=2000)throw new ReportError("入出金記録の上限です。");
-    const row=await tx.dailyReportCashEntry.create({data:{storeId:actor.storeId,businessDayId:day.id,workerId:worker?.id,workerName:worker?.name,kind:input.kind,amountYen:input.amountYen,description:input.description,occurredAt}});return{id:row.id,after:{kind:input.kind,amountYen:input.amountYen,workerId:worker?.id??null,description:input.description,occurredAt:occurredAt.toISOString()}};
+    const customer=input.service?await tx.customer.findUnique({where:{storeId_customerCode:{storeId:actor.storeId,customerCode:input.service.customerCode}},select:{id:true,internalName:true,isActive:true,participantStaffId:true}}):null;
+    if(input.service&&(!customer||!customer.isActive||customer.participantStaffId))throw new ReportError("サービス料の対象会員を確認してください。");
+    const serviceDetails=input.service&&customer?{version:1,...input.service,customerName:customer.internalName}:undefined;
+    const row=await tx.dailyReportCashEntry.create({data:{customerId:customer?.id,serviceDetails,storeId:actor.storeId,businessDayId:day.id,workerId:worker?.id,workerName:worker?.name,kind:input.kind,amountYen:input.amountYen,description:input.description,occurredAt}});return{id:row.id,after:{kind:input.kind,amountYen:input.amountYen,workerId:worker?.id??null,description:input.description,occurredAt:occurredAt.toISOString()}};
   });
 }
 export async function voidReportCash(db:Pick<PrismaClient,"$transaction">,raw:unknown,actor:ReportActor){

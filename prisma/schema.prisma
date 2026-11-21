@@ -205,6 +205,7 @@ model AuditLog {
 }
 
 model Customer {
+  reportCashEntries DailyReportCashEntry[]
   id           String    @id @default(cuid())
   storeId      String
   customerCode String
@@ -914,6 +915,10 @@ model DailyReportShift {
   @@index([storeId, workerId, startedAt])
 }
 model DailyReportCashEntry {
+  customerId String?
+  @@index([storeId, customerId])
+  serviceDetails Json?
+  customer Customer? @relation(fields: [storeId, customerId], references: [storeId, id], onDelete: Restrict)
   id String @id @default(cuid())
   storeId String
   businessDayId String
