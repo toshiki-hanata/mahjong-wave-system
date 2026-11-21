@@ -9,7 +9,7 @@ export async function readDailyReport(db:PrismaClient,actor:ReportActor,dayId:st
   return db.$transaction(async tx=>{
     const owner=await authorizeReportOwner(tx,actor),day=await requireReportDay(tx,actor,dayId);
     const[games,visits,shifts,cash,workers]=await Promise.all([
-      tx.game.findMany({where:{storeId:actor.storeId,businessDayId:day.id,status:"CONFIRMED"},orderBy:[{effectiveAt:"asc"},{id:"asc"}],take:5001,select:{id:true,freeGamePriceYen:true,effectiveAt:true,sequenceNumber:true,tableSession:{select:{mahjongTable:{select:{name:true}}}}}}),
+      tx.game.findMany({where:{storeId:actor.storeId,businessDayId:day.id,status:"CONFIRMED"},orderBy:[{effectiveAt:"asc"},{id:"asc"}],take:5001,select:{id:true,freeGamePriceYen:true,effectiveAt:true,sequenceNumber:true,results:{orderBy:[{rank:"asc"},{position:"asc"}],select:{rank:true,position:true,customer:{select:{internalName:true,customerCode:true}}}},tableSession:{select:{mahjongTable:{select:{name:true}}}}}}),
       tx.visit.findMany({where:{storeId:actor.storeId,businessDayId:day.id,customer:{is:{participantStaffId:null}}},orderBy:[{checkedInAt:"asc"},{id:"asc"}],take:5001,select:{id:true,customerId:true,checkedInAt:true,checkedOutAt:true,status:true,customer:{select:{internalName:true,customerCode:true}}}}),
       tx.dailyReportShift.findMany({where:{storeId:actor.storeId,businessDayId:day.id},orderBy:[{startedAt:"asc"},{id:"asc"}],take:501}),
       tx.dailyReportCashEntry.findMany({where:{storeId:actor.storeId,businessDayId:day.id},orderBy:[{occurredAt:"asc"},{id:"asc"}],take:2001}),
