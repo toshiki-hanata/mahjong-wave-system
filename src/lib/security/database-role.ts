@@ -28,6 +28,8 @@ export async function assertRuntimeDatabaseRole(database: Pick<PrismaClient, "$q
         OR has_table_privilege(current_user, ${qualifiedSqlTableName("DailyReportRequest", env)}, 'UPDATE')
         OR has_table_privilege(current_user, ${qualifiedSqlTableName("DailyReportRequest", env)}, 'DELETE')
         OR has_table_privilege(current_user, ${qualifiedSqlTableName("DailyReportCashEntry", env)}, 'DELETE')
+        OR has_table_privilege(current_user, ${qualifiedSqlTableName("DailyReportNote", env)}, 'UPDATE')
+        OR has_table_privilege(current_user, ${qualifiedSqlTableName("DailyReportNote", env)}, 'DELETE')
         OR has_column_privilege(current_user, ${qualifiedSqlTableName("DailyReportCashEntry", env)}, 'amountYen', 'UPDATE')
         OR has_column_privilege(current_user, ${qualifiedSqlTableName("DailyReportCashEntry", env)}, 'customerId', 'UPDATE')
         OR has_column_privilege(current_user, ${qualifiedSqlTableName("DailyReportCashEntry", env)}, 'serviceDetails', 'UPDATE')) AS unsafe

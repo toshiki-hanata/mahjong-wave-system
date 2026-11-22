@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { beforeAll,afterAll,describe,it,expect } from "vitest";
 import { PrismaClient,type Prisma } from "@prisma/client";
 import { assertConfiguredDatabaseTest } from "@/test/assert-db-test-config";
-import { saveReportWorker,saveReportShift,recordReportCash,voidReportCash,voidReportShift,type ReportActor } from "./service";
+import { saveReportWorker,saveReportShift,recordReportCash,voidReportCash,voidReportShift,saveReportNote,type ReportActor } from "./service";
 import { readDailyReport,reportWorkers } from "./queries";
 import { dailyReportCsv } from "./csv";
 import { startTableSession } from "@/features/tables/table-service";
@@ -44,6 +44,12 @@ describe.skipIf(!enabled)("OWNER-only daily reports on the pinned synthetic bran
   const results=await Promise.all([recordReportCash(db,input,actor),recordReportCash(db,input,actor)]);expect(results[0].id).toBe(results[1].id);const saved=await db.dailyReportCashEntry.findUniqueOrThrow({where:{id:results[0].id}});expect(saved.customerId).toBe(customer.id);expect(saved.serviceDetails).toMatchObject({customerName:"返金対象の架空会員",quantity:2,unitPriceYen:500});
   await expect(recordReportCash(db,{...input,requestKey:randomUUID(),service:{...input.service,customerCode:foreignCode}},actor)).rejects.toBeInstanceOf(ReportError);await expect(recordReportCash(db,{...input,requestKey:randomUUID(),amountYen:1001},actor)).rejects.toThrow();await db.customer.update({where:{id:customer.id},data:{internalName:"改名後の架空会員"}});
   const report=await readDailyReport(db,actor,dayId);expect(dailyReportCsv(report)).toContain("返金対象の架空会員");expect(dailyReportCsv(report)).toContain("2件×500円");expect(await db.pointLedgerEntry.count({where:{storeId:actor.storeId}})).toBe(before);await voidReportCash(db,{requestKey:randomUUID(),businessDayId:dayId,entryId:saved.id,reason:"架空返金の取消"},actor);expect((await db.dailyReportCashEntry.findUniqueOrThrow({where:{id:saved.id}})).serviceDetails).toEqual(saved.serviceDetails);
+ });
+
+ it("preserves responsible staff and memo history with replay and revision checks",async()=>{
+  const input={requestKey:randomUUID(),businessDayId:dayId,expectedRevision:0,responsibleStaffId:staff.staffId,memo:"架空の営業全体メモ",confirmed:true,reason:"初回の備考記録"};for(const bad of[manager,staff,{...actor,sessionVersion:1}])await expect(saveReportNote(db,input,bad)).rejects.toBeInstanceOf(ReportPermissionError);
+  const first=await saveReportNote(db,input,actor);expect((await saveReportNote(db,input,actor)).id).toBe(first.id);const results=await Promise.allSettled([saveReportNote(db,{...input,requestKey:randomUUID(),expectedRevision:1,memo:"変更A"},actor),saveReportNote(db,{...input,requestKey:randomUUID(),expectedRevision:1,memo:"変更B"},actor)]);expect(results.filter(r=>r.status==="fulfilled")).toHaveLength(1);await expect(saveReportNote(db,{...input,requestKey:randomUUID(),expectedRevision:2,responsibleStaffId:foreign.staffId},actor)).rejects.toBeInstanceOf(ReportError);
+  const report=await readDailyReport(db,actor,dayId);expect(report.reportNotes).toHaveLength(2);expect(report.reportNotes.map(n=>n.revision)).toEqual([2,1]);expect(report.reportNotes[1]).toMatchObject({memo:"架空の営業全体メモ",confirmed:true,responsibleName:"架空のSTAFF"});expect(dailyReportCsv(report)).toContain("架空の営業全体メモ");expect(await db.auditLog.count({where:{storeId:actor.storeId,action:"DAILY_REPORT_NOTE_SAVE"}})).toBe(2);
  });
  it("records exports without placing customer or wage details in the export audit",async()=>{await readDailyReport(db,actor,dayId,true);const log=await db.auditLog.findFirstOrThrow({where:{storeId:actor.storeId,action:"DAILY_REPORT_EXPORT"},orderBy:{createdAt:"desc"}});expect(log.metadata).not.toHaveProperty("workers");expect(log.metadata).not.toHaveProperty("hourlyRateYen");expect(log.metadata).toHaveProperty("cashEntries");});
 });

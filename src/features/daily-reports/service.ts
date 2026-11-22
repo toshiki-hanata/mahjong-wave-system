@@ -4,7 +4,7 @@ import { Prisma, type PrismaClient } from "@prisma/client";
 import { lockBusinessStore } from "@/features/business-days/business-day-service";
 import { parseBusinessLocalDateTime } from "@/features/business-days/business-day-time";
 import { recordAuditLog } from "@/lib/audit-log";
-import { CASH_KINDS, workerInputSchema, shiftInputSchema, cashInputSchema, voidCashSchema, voidShiftSchema, reportId, payRuleSchema, ReportError, ReportPermissionError } from "./policy";
+import { CASH_KINDS, workerInputSchema, shiftInputSchema, cashInputSchema, voidCashSchema, voidShiftSchema, reportId, payRuleSchema, reportNoteSchema, ReportError, ReportPermissionError } from "./policy";
 import { validateWorkPeriod } from "./payroll";
 export type ReportActor = { storeId: string; staffId: string; sessionVersion: number };
 export async function authorizeReportOwner(tx: Prisma.TransactionClient, actor: ReportActor) {
@@ -89,4 +89,14 @@ export async function voidReportCash(db:Pick<PrismaClient,"$transaction">,raw:un
 
 export async function voidReportShift(db:Pick<PrismaClient,"$transaction">,raw:unknown,actor:ReportActor){
  const input=voidShiftSchema.parse(raw);return mutate(db,actor,"SHIFT_VOID",input,input.requestKey,async tx=>{await requireReportDay(tx,actor,input.businessDayId);const row=await tx.dailyReportShift.findFirst({where:{storeId:actor.storeId,businessDayId:input.businessDayId,id:input.entryId}});if(!row||row.voidedAt||row.revision!==input.expectedRevision)throw new ReportError("すでに取消済み、または対象の勤務を確認できません。");await tx.dailyReportShift.update({where:{id:row.id},data:{voidedAt:new Date(),voidReason:input.reason,revision:{increment:1}}});return{id:row.id,before:{start:row.startedAt.toISOString(),end:row.endedAt?.toISOString()??null},after:{voided:true,reason:input.reason}};});
+}
+
+export async function saveReportNote(db:Pick<PrismaClient,"$transaction">,raw:unknown,actor:ReportActor){
+ const input=reportNoteSchema.parse(raw);return mutate(db,actor,"NOTE_SAVE",input,input.requestKey,async tx=>{
+  await requireReportDay(tx,actor,input.businessDayId);const old=await tx.dailyReportNote.findFirst({where:{storeId:actor.storeId,businessDayId:input.businessDayId},orderBy:{revision:"desc"}});
+  if((old?.revision??0)!==input.expectedRevision)throw new ReportError("番責・備考が変更されています。画面を更新してください。");if((old?.revision??0)>=100)throw new ReportError("この営業日の備考履歴が100件に達しています。");
+  const responsible=await tx.staff.findFirst({where:{storeId:actor.storeId,id:input.responsibleStaffId},select:{id:true,name:true,isActive:true}});if(!responsible||(!responsible.isActive&&old?.responsibleStaffId!==responsible.id))throw new ReportError("同じ店舗の有効な番責を選んでください。");
+  const recorder=await tx.staff.findFirstOrThrow({where:{storeId:actor.storeId,id:actor.staffId},select:{name:true}}),row=await tx.dailyReportNote.create({data:{storeId:actor.storeId,businessDayId:input.businessDayId,revision:(old?.revision??0)+1,responsibleStaffId:responsible.id,responsibleName:responsible.name,recordedByStaffId:actor.staffId,recordedByName:recorder.name,memo:input.memo,confirmed:input.confirmed,reason:input.reason}});
+  return{id:row.id,before:old?{revision:old.revision,responsibleStaffId:old.responsibleStaffId}:null,after:{revision:row.revision,responsibleStaffId:row.responsibleStaffId,confirmed:row.confirmed,reason:input.reason}};
+ });
 }

@@ -6,7 +6,7 @@ import { requireStaffActionPermit } from "@/lib/auth/staff-action-permit";
 import { prisma } from "@/lib/prisma";
 import { logSecurityEvent } from "@/lib/security/security-log";
 import { ReportError } from "@/features/daily-reports/policy";
-import { saveReportWorker, saveReportShift, recordReportCash, voidReportCash, voidReportShift } from "@/features/daily-reports/service";
+import { saveReportWorker, saveReportShift, recordReportCash, voidReportCash, voidReportShift, saveReportNote } from "@/features/daily-reports/service";
 export type ReportFormState={message?:string};
 function failed(error:unknown):ReportFormState{if(error instanceof ReportError)return{message:error.message};logSecurityEvent("REQUEST_ERROR","error");return{message:"保存できませんでした。入力と最新の記録を確認して、もう一度お試しください。"};}
 function maybe(f:FormData,k:string){const v=f.get(k);return typeof v==="string"&&v?v:undefined;}
@@ -33,3 +33,8 @@ export async function voidCashAction(_state:ReportFormState,f:FormData):Promise<
 }
 
 export async function voidShiftAction(_state:ReportFormState,f:FormData):Promise<ReportFormState>{const staff=await requireRole(["OWNER"]);if(process.env.DAILY_REPORTS_ENABLED!=="true"||!prisma)return{message:"日報を確認してください。"};await requireStaffActionPermit(staff);let dayId:string;try{const input={requestKey:f.get("requestKey"),businessDayId:f.get("businessDayId"),entryId:f.get("entryId"),reason:f.get("reason")};await voidReportShift(prisma,{...input,expectedRevision:Number(f.get("expectedRevision"))},{storeId:staff.storeId,staffId:staff.id,sessionVersion:staff.sessionVersion});dayId=String(input.businessDayId);}catch(error){return failed(error);}revalidatePath("/admin/reports");redirect("/admin/reports/"+encodeURIComponent(dayId)+"?notice=voided");}
+
+export async function saveReportNoteAction(_state:ReportFormState,f:FormData):Promise<ReportFormState>{
+ const staff=await requireRole(["OWNER"]);if(process.env.DAILY_REPORTS_ENABLED!=="true"||!prisma)return{message:"日報を確認してください。"};await requireStaffActionPermit(staff);let dayId:string;
+ try{const input={requestKey:f.get("requestKey"),businessDayId:f.get("businessDayId"),responsibleStaffId:f.get("responsibleStaffId"),expectedRevision:Number(f.get("expectedRevision")),memo:f.get("memo"),confirmed:f.get("confirmed")==="on",reason:f.get("reason")};await saveReportNote(prisma,input,{storeId:staff.storeId,staffId:staff.id,sessionVersion:staff.sessionVersion});dayId=String(input.businessDayId);}catch(error){return failed(error);}revalidatePath("/admin/reports");redirect("/admin/reports/"+encodeURIComponent(dayId)+"?notice=saved");
+}

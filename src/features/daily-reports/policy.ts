@@ -16,3 +16,5 @@ export const voidShiftSchema = voidCashSchema.extend({ expectedRevision: z.numbe
 export class ReportError extends Error { constructor(message = "日報を処理できません。最新の記録と入力内容を確認してください。") { super(message); } }
 export class ReportPermissionError extends ReportError {}
 export function reportId(value: unknown): string { return id.parse(value); }
+
+export const reportNoteSchema=z.object({...request,businessDayId:id,responsibleStaffId:id,expectedRevision:z.number().int().min(0),memo:z.string().trim().max(2000).refine(v=>!v.includes("\0")),confirmed:z.boolean(),reason});

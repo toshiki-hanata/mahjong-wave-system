@@ -91,6 +91,7 @@ enum CampaignProgressStatus {
 }
 
 model Store {
+  reportNotes DailyReportNote[]
   reportWorkers DailyReportWorker[]
   reportShifts DailyReportShift[]
   reportCashEntries DailyReportCashEntry[]
@@ -134,6 +135,8 @@ model Store {
 }
 
 model Staff {
+  reportNotesResponsible DailyReportNote[] @relation("ReportNoteResponsible")
+  reportNotesRecorded DailyReportNote[] @relation("ReportNoteRecorder")
   dailyReportRequests DailyReportRequest[]
   legacyPointChanges LegacyPointChange[]
   id           String   @id @default(cuid())
@@ -473,6 +476,7 @@ model Game {
 // A business day is explicitly opened/closed; midnight never closes it automatically.
 // The partial unique index for one open day per store lives in the migration.
 model BusinessDay {
+  reportNotes DailyReportNote[]
   reportShifts DailyReportShift[]
   reportCashEntries DailyReportCashEntry[]
   id String @id @default(cuid())
@@ -950,4 +954,24 @@ model DailyReportRequest {
   store Store @relation(fields: [storeId], references: [id], onDelete: Restrict)
   staff Staff @relation(fields: [storeId, staffId], references: [storeId, id], onDelete: Restrict)
   @@unique([storeId, requestKey])
+}
+
+model DailyReportNote {
+  id String @id @default(cuid())
+  storeId String
+  businessDayId String
+  revision Int
+  responsibleStaffId String
+  responsibleName String
+  recordedByStaffId String
+  recordedByName String
+  memo String @db.VarChar(2000)
+  confirmed Boolean @default(false)
+  reason String @db.VarChar(300)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  store Store @relation(fields:[storeId],references:[id],onDelete:Restrict)
+  businessDay BusinessDay @relation(fields:[storeId,businessDayId],references:[storeId,id],onDelete:Restrict)
+  responsibleStaff Staff @relation("ReportNoteResponsible",fields:[storeId,responsibleStaffId],references:[storeId,id],onDelete:Restrict)
+  recordedByStaff Staff @relation("ReportNoteRecorder",fields:[storeId,recordedByStaffId],references:[storeId,id],onDelete:Restrict)
+  @@unique([storeId,businessDayId,revision])
 }
