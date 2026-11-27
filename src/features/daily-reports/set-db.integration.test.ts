@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { beforeAll,afterAll,describe,it,expect } from "vitest";
 import { PrismaClient } from "@prisma/client";
 import { assertConfiguredDatabaseTest } from "@/test/assert-db-test-config";
-import { type ReportActor,voidReportCash } from "./service";
+import { voidReportCash } from "./service";
 import { ReportError,ReportPermissionError } from "./policy";
 import { recordReportSetEntry,saveReportSetRates,voidReportSetEntry } from "./set-service";
 import { readDailyReport } from "./queries";

@@ -3,6 +3,7 @@ export const MFA_POLICY = Object.freeze({ challengeMs: 5 * 60000, failureWindowM
 export function isStaffMfaRole(role:Role):boolean { return role === "OWNER" || role === "MANAGER"; }
 export function trialStaffMfaOptional(env:Readonly<Record<string,string|undefined>>=process.env):boolean {
   return env.TRIAL_SKIP_STAFF_MFA === "true" && env.VERCEL === "1" && env.VERCEL_ENV === "preview"
+    && env.VERCEL_PROJECT_ID === "prj_k3qh0klb1MnyHWVUhy9JApAjy2dG"
     && env.MAHJONG_TRIAL_PROJECT_ID === "prj_k3qh0klb1MnyHWVUhy9JApAjy2dG"
     && ["https://mahjong-wave-trial.vercel.app","https://mahjong-wave-trial-qrtest-20261120.vercel.app"].includes(env.APP_ORIGIN??"")
     && ["preview","test"].includes(env.DATABASE_ENVIRONMENT??"")

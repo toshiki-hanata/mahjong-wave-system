@@ -99,7 +99,7 @@ WebKitのローカルHTTP検証では、Set-CookieにHttpOnly/Path=/admin/SameSi
 
 本人が「試運転中はGoogle Authenticator等の6桁を使わない。本運用時に再追加できるよう機能は残す」と指示。MFAの暗号/TOTP/登録/復旧/DBデータは削除しない。必須判定だけを切り替える。通常のID/パスワード、失敗回数制限、Cookie/30分未操作/最長8時間、失効版、有効スタッフ/店舗、権限チェックは維持。
 
-TRIAL_SKIP_STAFF_MFA=trueに加え、承認済みの試運転プロジェクトID、固定試運転/隔離QA Origin、Vercel Preview、preview/test DB区分、最小権限trialロールが一致する場合だけ任意になる。未設定/false、production、別プロジェクト/ドメイン/DBロールではOWNER/MANAGERのMFAが必須。登録・復旧の対象役割判定はisStaffMfaRoleで維持し、必須判定requiresStaffMfaと分離。
+TRIAL_SKIP_STAFF_MFA=trueに加え、Vercelが提供するVERCEL_PROJECT_IDと承認済みのMAHJONG_TRIAL_PROJECT_IDの両方、固定試運転/隔離QA Origin、Vercel Preview、preview/test DB区分、最小権限trialロールが一致する場合だけ任意になる。未設定/false、production、別プロジェクト/ドメイン/DBロールではOWNER/MANAGERのMFAが必須。登録・復旧の対象役割判定はisStaffMfaRoleで維持し、必須判定requiresStaffMfaと分離。
 
 認証87件成功/17件未実行。試運転だけパスワードセッションを許可し、スイッチ再ONで同じMFAなしセッションを拒否すること、無効アカウント/役割変更/失効版/期限を引き続き拒否することを検証。型/lint成功。公開環境の切替はまだ未実施。
 
@@ -112,3 +112,10 @@ TRIAL_SKIP_STAFF_MFA=trueに加え、承認済みの試運転プロジェクトI
 - [ ] 外部のGitHub/Vercel/Neon管理アカウントMFA、復旧・実機・正式給与/営業受入など、既存の本番条件を別途完了する。
 
 本番の追加認証必須を廃止する変更ではない。全項目の証跡がそろうまで、本運用の開始済み扱いにしない。
+### 2026-11-28 本人指示の保存
+
+「本運用時に追加する」を本番前の未完了タスクとして保持する。追加認証のコード・管理画面・暗号鍵・登録情報・復旧情報は削除/初期化せず、試運転の必須判定だけを一時任意にする。再開は新規作り直しではなく既存機能の再有効化で行う。試運転の公開設定を本運用へ持ち越さない。
+
+試運転の識別には手入力の設定だけでなく、Vercelのシステム環境変数VERCEL_PROJECT_IDも照合する。変数が利用できなければ省略を許可せずMFAを必須に戻す。[公式のシステム環境変数](https://vercel.com/docs/environment-variables/system-environment-variables)。
+
+再確認：プロジェクトID未設定/不一致も含めた認証89件成功（17件は別途明示実DB検証）。型・lint成功。公開設定の切替は未実施。

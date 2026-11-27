@@ -5,7 +5,7 @@ vi.mock("@/lib/prisma",()=>({prisma:{staff:{findFirst:m.staff},staffMfa:{findFir
 vi.mock("@/lib/security/database-role",()=>({assertRuntimeDatabaseRole:vi.fn(async()=>undefined)}));
 vi.mock("@/lib/security/security-log",()=>({logSecurityEvent:vi.fn()}));
 import { getCurrentStaff } from "./current-staff";
-const trial={TRIAL_SKIP_STAFF_MFA:"true",VERCEL:"1",VERCEL_ENV:"preview",MAHJONG_TRIAL_PROJECT_ID:"prj_k3qh0klb1MnyHWVUhy9JApAjy2dG",APP_ORIGIN:"https://mahjong-wave-trial.vercel.app",DATABASE_ENVIRONMENT:"preview",APP_DATABASE_ROLE:"wave_trial_app_123456abcdef"};
+const trial={TRIAL_SKIP_STAFF_MFA:"true",VERCEL:"1",VERCEL_ENV:"preview",VERCEL_PROJECT_ID:"prj_k3qh0klb1MnyHWVUhy9JApAjy2dG",MAHJONG_TRIAL_PROJECT_ID:"prj_k3qh0klb1MnyHWVUhy9JApAjy2dG",APP_ORIGIN:"https://mahjong-wave-trial.vercel.app",DATABASE_ENVIRONMENT:"preview",APP_DATABASE_ROLE:"wave_trial_app_123456abcdef"};
 beforeEach(()=>{vi.resetAllMocks();for(const[k,v]of Object.entries(trial))vi.stubEnv(k,v);m.read.mockResolvedValue({staffId:"s",storeId:"store",role:"OWNER",sessionVersion:0,issuedAt:Date.now(),lastActiveAt:Date.now()});m.staff.mockResolvedValue({id:"s",storeId:"store",role:"OWNER",name:"架空OWNER",isActive:true,sessionVersion:0,store:{isActive:true,name:"架空店舗",timezone:"Asia/Tokyo"}});m.profile.mockResolvedValue(null);});
 afterEach(()=>vi.unstubAllEnvs());
 describe("trial sessions and re-enabling MFA",()=>{
