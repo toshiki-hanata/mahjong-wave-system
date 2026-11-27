@@ -1,0 +1,14 @@
+BEGIN;
+CREATE TABLE "DailyReportSetRate" ("storeId" TEXT NOT NULL PRIMARY KEY,"generalQuarterYen" INTEGER NOT NULL DEFAULT 350,"studentQuarterYen" INTEGER NOT NULL DEFAULT 200,"revision" INTEGER NOT NULL DEFAULT 1,"updatedAt" TIMESTAMPTZ(3) NOT NULL);
+CREATE TABLE "DailyReportSetEntry" ("id" TEXT NOT NULL PRIMARY KEY,"storeId" TEXT NOT NULL,"businessDayId" TEXT NOT NULL,"mahjongTableId" TEXT NOT NULL,"tableName" TEXT NOT NULL,"representativeName" VARCHAR(80) NOT NULL,"rateClass" VARCHAR(12) NOT NULL,"startedAt" TIMESTAMPTZ(3) NOT NULL,"endedAt" TIMESTAMPTZ(3) NOT NULL,"quarterPriceYen" INTEGER NOT NULL,"billedQuarters" INTEGER NOT NULL,"amountYen" INTEGER NOT NULL,"headcount" INTEGER,"description" VARCHAR(300) NOT NULL,"cashEntryId" TEXT,"createdAt" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,"voidedAt" TIMESTAMPTZ(3),"voidReason" VARCHAR(300));
+CREATE UNIQUE INDEX "DailyReportSetEntry_storeId_cashEntryId_key" ON "DailyReportSetEntry"("storeId","cashEntryId");
+CREATE INDEX "DailyReportSetEntry_storeId_businessDayId_startedAt_idx" ON "DailyReportSetEntry"("storeId","businessDayId","startedAt");
+CREATE INDEX "DailyReportSetEntry_storeId_table_time_idx" ON "DailyReportSetEntry"("storeId","mahjongTableId","startedAt","endedAt");
+ALTER TABLE "DailyReportSetRate" ADD CONSTRAINT "DailyReportSetRate_storeId_fkey" FOREIGN KEY("storeId") REFERENCES "Store"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "DailyReportSetEntry" ADD CONSTRAINT "DailyReportSetEntry_storeId_fkey" FOREIGN KEY("storeId") REFERENCES "Store"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "DailyReportSetEntry" ADD CONSTRAINT "DailyReportSetEntry_day_fkey" FOREIGN KEY("storeId","businessDayId") REFERENCES "BusinessDay"("storeId","id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "DailyReportSetEntry" ADD CONSTRAINT "DailyReportSetEntry_table_fkey" FOREIGN KEY("storeId","mahjongTableId") REFERENCES "MahjongTable"("storeId","id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "DailyReportSetEntry" ADD CONSTRAINT "DailyReportSetEntry_cash_fkey" FOREIGN KEY("storeId","cashEntryId") REFERENCES "DailyReportCashEntry"("storeId","id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "DailyReportSetRate" ADD CONSTRAINT "DailyReportSetRate_values_check" CHECK ("generalQuarterYen" BETWEEN 1 AND 1000000 AND "studentQuarterYen" BETWEEN 1 AND 1000000 AND "revision">0);
+ALTER TABLE "DailyReportSetEntry" ADD CONSTRAINT "DailyReportSetEntry_values_check" CHECK ("rateClass" IN ('GENERAL','STUDENT') AND "endedAt">="startedAt" AND "quarterPriceYen" BETWEEN 1 AND 1000000 AND "billedQuarters">=0 AND "amountYen" BETWEEN 0 AND 100000000 AND "amountYen"::bigint="billedQuarters"::bigint*"quarterPriceYen" AND "billedQuarters"=ceil(extract(epoch from ("endedAt"-"startedAt"))/900) AND (("amountYen">0)=("cashEntryId" IS NOT NULL)) AND ("headcount" IS NULL OR "headcount" BETWEEN 1 AND 1000) AND (("voidedAt" IS NULL)=("voidReason" IS NULL)));
+COMMIT;

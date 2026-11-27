@@ -69,6 +69,7 @@ async function ensureOutBalance(tx:Prisma.TransactionClient,actor:ReportActor,da
 export async function recordReportCash(db:Pick<PrismaClient,"$transaction">,raw:unknown,actor:ReportActor){
   const input=cashInputSchema.parse(raw);
   return mutate(db,actor,"CASH_CREATE",input,input.requestKey,async tx=>{
+    if(input.kind==="SET_SALE")throw new ReportError("セット売上はセット利用明細から記録してください。");
     const day=await requireReportDay(tx,actor,input.businessDayId), occurredAt=contextDate(input.occurredAtLocal,day.timezone,day), worker=input.workerId?await tx.dailyReportWorker.findFirst({where:{id:input.workerId,storeId:actor.storeId}}):null;
     if(CASH_KINDS[input.kind].worker&&!worker)throw new ReportError("対象の従業員を確認してください。");
     if(worker)await ensureOutBalance(tx,actor,day.id,worker.id,input);
@@ -87,6 +88,7 @@ export async function voidReportCash(db:Pick<PrismaClient,"$transaction">,raw:un
   const input=voidCashSchema.parse(raw);return mutate(db,actor,"CASH_VOID",input,input.requestKey,async tx=>{
     await requireReportDay(tx,actor,input.businessDayId);const old=await tx.dailyReportCashEntry.findFirst({where:{id:input.entryId,storeId:actor.storeId,businessDayId:input.businessDayId}});if(!old||old.voidedAt)throw new ReportError("すでに取消済み、または対象の記録を確認できません。");
     if(await tx.dailyReportStockMove.findFirst({where:{storeId:actor.storeId,cashEntryId:old.id},select:{id:true}}))throw new ReportError("商品販売の入金は在庫明細から取り消してください。");
+    if(await tx.dailyReportSetEntry.findFirst({where:{storeId:actor.storeId,cashEntryId:old.id},select:{id:true}}))throw new ReportError("セット売上はセット利用明細から取り消してください。");
     if((old.kind==="GUEST_OUT"||old.kind==="GUEST_RETURN")&&old.customerId)await ensureGuestBalance(tx,actor,input.businessDayId,old.customerId,{kind:"NONE",amountYen:0},old.id);
     if(old.workerId)await ensureOutBalance(tx,actor,input.businessDayId,old.workerId,{kind:"NONE",amountYen:0},old.id);
     await tx.dailyReportCashEntry.update({where:{id:old.id},data:{voidedAt:new Date(),voidReason:input.reason}});return{id:old.id,before:{kind:old.kind,amountYen:old.amountYen},after:{voided:true,reason:input.reason}};

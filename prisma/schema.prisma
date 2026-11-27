@@ -91,6 +91,8 @@ enum CampaignProgressStatus {
 }
 
 model Store {
+  reportSetRate DailyReportSetRate?
+  reportSetEntries DailyReportSetEntry[]
   reportProducts DailyReportProduct[]
   reportStockMoves DailyReportStockMove[]
   reportNotes DailyReportNote[]
@@ -350,6 +352,7 @@ model Visit {
 }
 
 model MahjongTable {
+  reportSetEntries DailyReportSetEntry[]
   id        String   @id @default(cuid())
   storeId   String
   name      String
@@ -478,6 +481,7 @@ model Game {
 // A business day is explicitly opened/closed; midnight never closes it automatically.
 // The partial unique index for one open day per store lives in the migration.
 model BusinessDay {
+  reportSetEntries DailyReportSetEntry[]
   reportStockMoves DailyReportStockMove[]
   reportNotes DailyReportNote[]
   reportShifts DailyReportShift[]
@@ -922,6 +926,7 @@ model DailyReportShift {
   @@index([storeId, workerId, startedAt])
 }
 model DailyReportCashEntry {
+  setEntry DailyReportSetEntry?
   inventoryMove DailyReportStockMove?
   customerId String?
   @@index([storeId, customerId])
@@ -1023,4 +1028,40 @@ model DailyReportStockMove {
  @@unique([storeId,cashEntryId])
  @@index([storeId,businessDayId,occurredAt])
  @@index([storeId,productId,occurredAt])
+}
+
+model DailyReportSetRate {
+ storeId String @id
+ generalQuarterYen Int @default(350)
+ studentQuarterYen Int @default(200)
+ revision Int @default(1)
+ updatedAt DateTime @updatedAt @db.Timestamptz(3)
+ store Store @relation(fields:[storeId],references:[id],onDelete:Restrict)
+}
+model DailyReportSetEntry {
+ id String @id @default(cuid())
+ storeId String
+ businessDayId String
+ mahjongTableId String
+ tableName String
+ representativeName String @db.VarChar(80)
+ rateClass String @db.VarChar(12)
+ startedAt DateTime @db.Timestamptz(3)
+ endedAt DateTime @db.Timestamptz(3)
+ quarterPriceYen Int
+ billedQuarters Int
+ amountYen Int
+ headcount Int?
+ description String @db.VarChar(300)
+ cashEntryId String?
+ createdAt DateTime @default(now()) @db.Timestamptz(3)
+ voidedAt DateTime? @db.Timestamptz(3)
+ voidReason String? @db.VarChar(300)
+ store Store @relation(fields:[storeId],references:[id],onDelete:Restrict)
+ businessDay BusinessDay @relation(fields:[storeId,businessDayId],references:[storeId,id],onDelete:Restrict)
+ mahjongTable MahjongTable @relation(fields:[storeId,mahjongTableId],references:[storeId,id],onDelete:Restrict)
+ cashEntry DailyReportCashEntry? @relation(fields:[storeId,cashEntryId],references:[storeId,id],onDelete:Restrict)
+ @@unique([storeId,cashEntryId])
+ @@index([storeId,businessDayId,startedAt])
+ @@index([storeId,mahjongTableId,startedAt,endedAt])
 }

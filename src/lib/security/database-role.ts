@@ -36,7 +36,10 @@ export async function assertRuntimeDatabaseRole(database: Pick<PrismaClient, "$q
         OR has_column_privilege(current_user, ${qualifiedSqlTableName("DailyReportCashEntry", env)}, 'amountYen', 'UPDATE')
         OR has_column_privilege(current_user, ${qualifiedSqlTableName("DailyReportCashEntry", env)}, 'customerId', 'UPDATE')
         OR has_column_privilege(current_user, ${qualifiedSqlTableName("DailyReportCashEntry", env)}, 'serviceDetails', 'UPDATE')
-        OR has_column_privilege(current_user, ${qualifiedSqlTableName("DailyReportCashEntry", env)}, 'guestDetails', 'UPDATE')) AS unsafe
+        OR has_column_privilege(current_user, ${qualifiedSqlTableName("DailyReportCashEntry", env)}, 'guestDetails', 'UPDATE')
+        OR has_table_privilege(current_user, ${qualifiedSqlTableName("DailyReportSetEntry", env)}, 'DELETE')
+        OR has_column_privilege(current_user, ${qualifiedSqlTableName("DailyReportSetEntry", env)}, 'amountYen', 'UPDATE')
+        OR has_column_privilege(current_user, ${qualifiedSqlTableName("DailyReportSetEntry", env)}, 'quarterPriceYen', 'UPDATE')) AS unsafe
       FROM pg_roles r JOIN pg_database d ON d.datname = current_database()
       WHERE r.rolname = current_user`;
     if (rows.length !== 1 || rows[0].unsafe !== false) throw new Error("本番用DB権限の確認が必要です。");

@@ -6,6 +6,7 @@ import { requireStaffActionPermit } from "@/lib/auth/staff-action-permit";
 import { prisma } from "@/lib/prisma";
 import { logSecurityEvent } from "@/lib/security/security-log";
 import { saveReportProduct,recordReportStock,voidReportStock } from "@/features/daily-reports/inventory-service";
+import { saveReportSetRates,recordReportSetEntry,voidReportSetEntry } from "@/features/daily-reports/set-service";
 import { ReportError } from "@/features/daily-reports/policy";
 import { saveReportWorker, saveReportShift, recordReportCash, voidReportCash, voidReportShift, saveReportNote } from "@/features/daily-reports/service";
 export type ReportFormState={message?:string};
@@ -51,4 +52,17 @@ export async function recordReportStockAction(_state:ReportFormState,f:FormData)
 export async function voidReportStockAction(_state:ReportFormState,f:FormData):Promise<ReportFormState>{
  const staff=await requireRole(["OWNER"]);if(process.env.DAILY_REPORTS_ENABLED!=="true"||!prisma)return{message:"日報を確認してください。"};await requireStaffActionPermit(staff);let dayId:string;
  try{const input={requestKey:f.get("requestKey"),businessDayId:f.get("businessDayId"),entryId:f.get("entryId"),expectedRevision:amount(f,"expectedRevision"),reason:f.get("reason")};await voidReportStock(prisma,input,{storeId:staff.storeId,staffId:staff.id,sessionVersion:staff.sessionVersion});dayId=String(input.businessDayId);}catch(error){return failed(error);}revalidatePath("/admin/reports");redirect("/admin/reports/"+encodeURIComponent(dayId)+"?notice=voided");
+}
+
+export async function saveReportSetRatesAction(_state:ReportFormState,f:FormData):Promise<ReportFormState>{
+ const staff=await requireRole(["OWNER"]);if(process.env.DAILY_REPORTS_ENABLED!=="true"||!prisma)return{message:"日報を確認してください。"};await requireStaffActionPermit(staff);
+ try{await saveReportSetRates(prisma,{requestKey:f.get("requestKey"),expectedRevision:amount(f,"expectedRevision"),generalQuarterYen:amount(f,"generalQuarterYen"),studentQuarterYen:amount(f,"studentQuarterYen"),reason:f.get("reason")},{storeId:staff.storeId,staffId:staff.id,sessionVersion:staff.sessionVersion});}catch(error){return failed(error);}revalidatePath("/admin/reports");redirect("/admin/reports/set-rates?notice=saved");
+}
+export async function recordReportSetEntryAction(_state:ReportFormState,f:FormData):Promise<ReportFormState>{
+ const staff=await requireRole(["OWNER"]);if(process.env.DAILY_REPORTS_ENABLED!=="true"||!prisma)return{message:"日報を確認してください。"};await requireStaffActionPermit(staff);let dayId:string;
+ try{const input={requestKey:f.get("requestKey"),businessDayId:f.get("businessDayId"),mahjongTableId:f.get("mahjongTableId"),representativeName:f.get("representativeName"),rateClass:f.get("rateClass"),startedAtLocal:f.get("startedAtLocal"),endedAtLocal:f.get("endedAtLocal"),expectedRateRevision:amount(f,"expectedRateRevision"),headcount:maybe(f,"headcount")?amount(f,"headcount"):undefined,description:f.get("description")};await recordReportSetEntry(prisma,input,{storeId:staff.storeId,staffId:staff.id,sessionVersion:staff.sessionVersion});dayId=String(input.businessDayId);}catch(error){return failed(error);}revalidatePath("/admin/reports");redirect("/admin/reports/"+encodeURIComponent(dayId)+"?notice=saved");
+}
+export async function voidReportSetEntryAction(_state:ReportFormState,f:FormData):Promise<ReportFormState>{
+ const staff=await requireRole(["OWNER"]);if(process.env.DAILY_REPORTS_ENABLED!=="true"||!prisma)return{message:"日報を確認してください。"};await requireStaffActionPermit(staff);let dayId:string;
+ try{const input={requestKey:f.get("requestKey"),businessDayId:f.get("businessDayId"),entryId:f.get("entryId"),reason:f.get("reason")};await voidReportSetEntry(prisma,input,{storeId:staff.storeId,staffId:staff.id,sessionVersion:staff.sessionVersion});dayId=String(input.businessDayId);}catch(error){return failed(error);}revalidatePath("/admin/reports");redirect("/admin/reports/"+encodeURIComponent(dayId)+"?notice=voided");
 }
