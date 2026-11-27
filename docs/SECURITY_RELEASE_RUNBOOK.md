@@ -101,3 +101,8 @@ pg_restore --dbname=service=wave-restore-isolated --exit-on-error --no-owner --n
 11/17：管理者MFAの方式・初回登録・紛失復旧・受入を実装。11/18：DB/Role/Secret/保護設定と隔離復元。11/19：実機で1営業日・通信断・修正・競合を確認。11/20：全ゲートを証跡で見て本人がGo/No-Go判断。各日の完了を約束する計画ではなく、未達なら公開を延期する。
 
 参照：[Next認証](https://nextjs.org/docs/app/guides/authentication)、[Prisma v6 PostgreSQL TLS](https://www.prisma.io/docs/orm/v6/overview/databases/postgresql)、[Neon安全性](https://neon.com/docs/security/security-overview)、[Neon branches](https://neon.com/docs/manage/branches)、[pg_dump](https://www.postgresql.org/docs/current/app-pgdump.html)、[pg_restore](https://www.postgresql.org/docs/current/app-pgrestore.html)、[Vercel切戻し](https://vercel.com/docs/instant-rollback)、[Deployment Protection](https://vercel.com/docs/deployment-protection)。
+
+
+## 2026-11-28 追加の本運用前ゲート
+
+本人指示で試運転だけ6桁追加認証の必須判定を一時OFFにする。機能と登録データは保持する。本運用前にスイッチを戻し、実管理者のMFA必須/既存TOTP/復旧コード/試運転Cookie拒否を検証することを必須条件として追加。[切替と再ON手順](STAFF_MFA.md)。単に本番ドメインへ変えただけで受入済みとは扱わない。

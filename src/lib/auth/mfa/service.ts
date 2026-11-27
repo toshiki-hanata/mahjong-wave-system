@@ -6,7 +6,7 @@ import { recordAuditLog } from "@/lib/audit-log";
 import { verifyPassword } from "@/lib/auth/password";
 import type { LoginAttemptReservation } from "@/lib/auth/login-rate-limit";
 import { decryptMfaSecret, decryptMfaValue, encryptMfaSecret, encryptMfaValue, enrollmentTokenHash, isPendingToken, matchingRecoveryHash, mfaEncryptionKey, newPendingToken, newRecoveryCodes, newTotpSecret, parseMfaChallengeToken, pendingTokenHash, recoveryCodeHash, signMfaChallengeToken, verifyMfaChallengeToken, verifyTotp } from "./crypto";
-import { MFA_POLICY, requiresStaffMfa } from "./policy";
+import { MFA_POLICY, isStaffMfaRole } from "./policy";
 
 type Database = Pick<PrismaClient, "$transaction" | "staffMfaChallenge">;
 export type MfaActor = { id: string; storeId: string; role: Role; sessionVersion: number };
@@ -32,7 +32,7 @@ function context(profile: Pick<StaffMfa, "staffId" | "storeId">, purpose: string
 function fresh(challenge: Challenge, now: Date): boolean {
   const { profile } = challenge, { staff } = profile;
   return !challenge.consumedAt && challenge.expiresAt > now && challenge.createdAt <= now
-    && staff.isActive && staff.store.isActive && requiresStaffMfa(staff.role) && staff.role === challenge.role
+    && staff.isActive && staff.store.isActive && isStaffMfaRole(staff.role) && staff.role === challenge.role
     && staff.sessionVersion === challenge.sessionVersion && profile.version === challenge.mfaVersion
     && (challenge.kind === "ENROLL" ? !profile.enabledAt : Boolean(profile.enabledAt));
 }
@@ -74,7 +74,7 @@ export async function beginMfaChallenge(database: Database, actor: MfaActor, res
   return database.$transaction(async tx => {
     await lockStore(tx, actor.storeId, actor.id);
     const staff = await tx.staff.findFirst({ where: { id: actor.id, storeId: actor.storeId, isActive: true, role: actor.role, sessionVersion: actor.sessionVersion, store: { isActive: true } } });
-    if (!staff || !requiresStaffMfa(staff.role)) return { status: "INVALID" };
+    if (!staff || !isStaffMfaRole(staff.role)) return { status: "INVALID" };
     const profile = await tx.staffMfa.findUnique({ where: { staffId: staff.id } }), now = await clock(tx);
     if (!profile || (!profile.enabledAt && (!profile.enrollmentTokenHash || !profile.enrollmentExpiresAt || profile.enrollmentExpiresAt <= now))) return { status: "SETUP_REQUIRED" };
     if (!await attempt(tx, profile, now)) return { status: "LIMITED" };
@@ -190,7 +190,7 @@ export async function beginMfaReplacement(database: Database, actor: MfaActor, p
     await lockStore(tx, actor.storeId, actor.id);
     const staff = await tx.staff.findFirst({ where: { id: actor.id, storeId: actor.storeId, isActive: true, role: actor.role, sessionVersion: actor.sessionVersion, store: { isActive: true } } });
     const profile = await tx.staffMfa.findUnique({ where: { staffId: actor.id } }), now = await clock(tx);
-    if (!staff || !requiresStaffMfa(staff.role) || !profile?.enabledAt || !profile.secretCiphertext) return { status: "INVALID" as const };
+    if (!staff || !isStaffMfaRole(staff.role) || !profile?.enabledAt || !profile.secretCiphertext) return { status: "INVALID" as const };
     if (!await attempt(tx, profile, now)) return { status: "LIMITED" as const };
     const passwordMatches = password.length > 0 && Buffer.byteLength(password, "utf8") <= 72 && await verifyPassword(password, staff.passwordHash);
     const step = passwordMatches ? await verifyTotp(decryptMfaSecret(profile.secretCiphertext, context(profile, "active:" + profile.version)), code, now, profile.lastAcceptedStep) : null;

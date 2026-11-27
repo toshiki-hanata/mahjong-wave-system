@@ -1,4 +1,4 @@
-import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { randomBytes } from "node:crypto";
 
 const mocks = vi.hoisted(() => ({ cookies: vi.fn(), getIronSession: vi.fn() }));
@@ -42,6 +42,14 @@ describe("iron-session integration", () => {
   it("rejects missing session configuration without exposing its value", async () => {
     delete process.env.SESSION_SECRET;
     await expect(writeAdminSession({ staffId: "staff-1", storeId: "store-1", role: "OWNER", sessionVersion: 0 })).rejects.toThrow(/SESSION_SECRET/);
+  });
+
+  afterEach(()=>vi.unstubAllEnvs());
+
+  it("allows password-only trial sessions and requires MFA again when the switch is restored",async()=>{
+    const env={TRIAL_SKIP_STAFF_MFA:"true",VERCEL:"1",VERCEL_ENV:"preview",MAHJONG_TRIAL_PROJECT_ID:"prj_k3qh0klb1MnyHWVUhy9JApAjy2dG",APP_ORIGIN:"https://mahjong-wave-trial.vercel.app",DATABASE_ENVIRONMENT:"preview",APP_DATABASE_ROLE:"wave_trial_app_123456abcdef"};for(const[k,v]of Object.entries(env))vi.stubEnv(k,v);
+    await writeAdminSession({staffId:"staff-1",storeId:"store-1",role:"OWNER",sessionVersion:7});expect(save).toHaveBeenCalledOnce();expect(fakeSession).not.toHaveProperty("mfaVerifiedAt");
+    vi.stubEnv("TRIAL_SKIP_STAFF_MFA","false");await expect(writeAdminSession({staffId:"staff-1",storeId:"store-1",role:"OWNER",sessionVersion:7})).rejects.toThrow("追加認証");
   });
 
   afterAll(() => {

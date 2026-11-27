@@ -50,7 +50,7 @@ export async function writeAdminSession(data: Required<Pick<AdminSessionData, "s
   session.sessionVersion = data.sessionVersion;
   session.issuedAt = Date.now();
   session.lastActiveAt = session.issuedAt;
-  if (requiresStaffMfa(data.role) && data.mfa) { session.mfaVerifiedAt = data.mfa.verifiedAt; session.mfaVersion = data.mfa.version; }
+  if (data.mfa && hasMfaStamp({ issuedAt: session.issuedAt, mfaVerifiedAt: data.mfa.verifiedAt, mfaVersion: data.mfa.version })) { session.mfaVerifiedAt = data.mfa.verifiedAt; session.mfaVersion = data.mfa.version; }
   await session.save();
 }
 
