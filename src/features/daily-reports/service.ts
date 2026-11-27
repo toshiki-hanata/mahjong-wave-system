@@ -14,11 +14,11 @@ export async function authorizeReportOwner(tx: Prisma.TransactionClient, actor: 
 export async function requireReportDay(tx: Prisma.TransactionClient, actor: ReportActor, id: string) {
   const day = await tx.businessDay.findFirst({ where: { id: reportId(id), storeId: actor.storeId } }); if (!day) throw new ReportError("指定された営業日を確認できません。"); return day;
 }
-function contextDate(value: string, timezone: string, day: { openedAt: Date }, allowFuture = false) {
+export function contextDate(value: string, timezone: string, day: { openedAt: Date }, allowFuture = false) {
   const date = parseBusinessLocalDateTime(value, timezone);
   if (Math.abs(date.getTime() - day.openedAt.getTime()) > 72*3600000 || (!allowFuture && date.getTime() > Date.now()+60000)) throw new ReportError("日時は営業開始の前後72時間以内で、未来にならないよう確認してください。"); return date;
 }
-async function mutate(db: Pick<PrismaClient,"$transaction">, actor: ReportActor, operation: string, input: unknown, requestKey: string, work: (tx: Prisma.TransactionClient) => Promise<{ id: string; before?: Prisma.InputJsonValue|null; after?: Prisma.InputJsonValue|null }>) {
+export async function mutate(db: Pick<PrismaClient,"$transaction">, actor: ReportActor, operation: string, input: unknown, requestKey: string, work: (tx: Prisma.TransactionClient) => Promise<{ id: string; before?: Prisma.InputJsonValue|null; after?: Prisma.InputJsonValue|null }>) {
   const inputHash = createHash("sha256").update(JSON.stringify(input)).digest("hex");
   return db.$transaction(async tx => {
     await lockBusinessStore(tx, actor.storeId); await authorizeReportOwner(tx, actor);
@@ -82,6 +82,7 @@ export async function recordReportCash(db:Pick<PrismaClient,"$transaction">,raw:
 export async function voidReportCash(db:Pick<PrismaClient,"$transaction">,raw:unknown,actor:ReportActor){
   const input=voidCashSchema.parse(raw);return mutate(db,actor,"CASH_VOID",input,input.requestKey,async tx=>{
     await requireReportDay(tx,actor,input.businessDayId);const old=await tx.dailyReportCashEntry.findFirst({where:{id:input.entryId,storeId:actor.storeId,businessDayId:input.businessDayId}});if(!old||old.voidedAt)throw new ReportError("すでに取消済み、または対象の記録を確認できません。");
+    if(await tx.dailyReportStockMove.findFirst({where:{storeId:actor.storeId,cashEntryId:old.id},select:{id:true}}))throw new ReportError("商品販売の入金は在庫明細から取り消してください。");
     if(old.workerId)await ensureOutBalance(tx,actor,input.businessDayId,old.workerId,{kind:"NONE",amountYen:0},old.id);
     await tx.dailyReportCashEntry.update({where:{id:old.id},data:{voidedAt:new Date(),voidReason:input.reason}});return{id:old.id,before:{kind:old.kind,amountYen:old.amountYen},after:{voided:true,reason:input.reason}};
   });

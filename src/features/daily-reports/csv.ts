@@ -1,3 +1,4 @@
+import { stockKinds } from "./inventory-policy";
 import { serviceDetailText } from "./service-detail";
 import type { DailyReport } from "./queries";
 import { CASH_KINDS, type CashKind, type PayRule } from "./policy";
@@ -12,7 +13,7 @@ export function csvCell(value:Cell):string{
 }
 export function encodeCsv(rows:readonly (readonly Cell[])[]):string{return "\uFEFF"+rows.map(row=>row.map(csvCell).join(",")).join("\r\n")+"\r\n";}
 export function dailyReportCsv(report:DailyReport):string{
-  const headers=["営業日","区分","氏名・項目","来店・出勤日時","退店・退勤日時","実働分","支給計算分","時給円","給与計算額円","アウト出金円","アウト戻入金円","差引アウト円","差引支給参考額円","給与支払記録円","差引残参考額円","入金記録円","出金記録円","売上記録円","フリー本数","来店実人数","会員番号","内容","状態"];
+  const headers=["営業日","区分","氏名・項目","来店・出勤日時","退店・退勤日時","実働分","支給計算分","時給円","給与計算額円","アウト出金円","アウト戻入金円","差引アウト円","差引支給参考額円","給与支払記録円","差引残参考額円","入金記録円","出金記録円","売上記録円","フリー本数","来店実人数","会員番号","内容","状態","商品名","商品区分","開始在庫数","入庫数","販売数","使用数","廃棄数","調整数","終了在庫数","現在在庫数","必要在庫数","商品単価円（記録時または現在設定）","商品販売額円","在庫操作数量","在庫増減数"];
   const rows:Cell[][]=[headers],at=(d:Date|null)=>d?businessLocalDateTime(d,report.day.timezone).replace("T"," "):"";
   function row(type:string,name:string,values:Partial<Record<number,Cell>>){const r:Cell[]=Array(headers.length).fill("");r[0]=report.day.label;r[1]=type;r[2]=name;for(const[k,v]of Object.entries(values))r[Number(k)]=v;rows.push(r);}
   row("基本情報",report.storeName,{3:at(report.day.openedAt),4:at(report.day.closedAt),21:"出力 "+at(report.generatedAt),22:report.day.closedAt?"終了営業":"営業中・暫定"});
@@ -23,6 +24,8 @@ export function dailyReportCsv(report:DailyReport):string{
   for(const l of report.labor)row("勤務・給与集計",l.name,{5:l.workedMinutes,6:l.paidMinutes,8:l.grossYen,9:l.outYen,10:l.returnedYen,11:l.netOutYen,12:l.payableYen,13:l.paidYen,14:l.balanceYen,22:l.pending?"勤務未確定":"日報参考計算"});
   for(const s of report.shifts){const p=s.ruleSnapshot as PayRule,rest=(s.breaks as {start:string;end:string}[]).map(b=>at(new Date(b.start))+"～"+at(new Date(b.end))).join("／");row("勤務明細",s.workerName,{3:at(s.startedAt),4:at(s.endedAt),5:s.wage?.workedMinutes,6:s.wage?.paidMinutes,7:p.hourlyRateYen,8:s.wage?.grossYen,21:"深夜"+(s.wage?.nightMinutes??0)+"分（加算"+(p.nightRateBps/100)+"％）／時間外"+(s.wage?.overtimeMinutes??0)+"分（基準"+p.overtimeAfterMinutes+"分・加算"+(p.overtimeRateBps/100)+"％）／"+(s.statutoryHoliday?"法定休日":"通常日")+"（休日加算"+(p.holidayRateBps/100)+"％）／"+(p.roundingMode==="CEIL_15"?"支給計算15分切上げ":"丸めなし")+"／休憩："+(rest||"記録なし"),22:s.voidedAt?"取消（集計対象外）":s.endedAt?"退勤済み":"未退勤"});}
   for(const c of report.cash){const kind=CASH_KINDS[c.kind as CashKind];row("入出金明細",c.workerName??kind.label,{3:at(c.occurredAt),15:kind.direction==="IN"?c.amountYen:"",16:kind.direction==="OUT"?c.amountYen:"",21:kind.label+"／"+c.description+(c.kind==="SERVICE_REFUND"?"／"+serviceDetailText(c.serviceDetails):"")+(c.voidReason?"／取消理由："+c.voidReason:""),22:c.voidedAt?"取消（集計対象外）":"有効"});}
+  for(const p of report.inventory.rows)row("商品在庫集計",p.name,{23:p.name,24:p.category==="DRINK"?"飲食":p.category==="TOBACCO"?"タバコ":"その他商品",25:p.openingQuantity,26:p.receivedQuantity,27:p.soldQuantity,28:p.usedQuantity,29:p.wastedQuantity,30:p.adjustmentQuantity,31:p.closingQuantity,32:p.stockQuantity,33:p.targetQuantity,34:p.unitPriceYen,35:p.salesYen,21:"現在残・必要数・単価設定は現在値／販売額は日報売上に計上済み",22:p.periodInvalid?"日時の照合が必要":"在庫集計"});
+  for(const m of report.inventory.moves)row("商品在庫明細",m.productName,{3:at(m.occurredAt),23:m.productName,24:m.category==="DRINK"?"飲食":m.category==="TOBACCO"?"タバコ":"その他商品",34:m.unitPriceYen,35:m.amountYen,36:m.quantity,37:m.signedQuantity,21:stockKinds[m.kind as keyof typeof stockKinds]+"／"+m.description+(m.voidReason?"／取消理由："+m.voidReason:""),22:m.voidedAt?"取消（集計対象外）":"有効・販売額は入出金にも記録済み"});
   for(const g of report.games)row("フリー明細",g.tableSession.mahjongTable.name,{3:at(g.effectiveAt),17:g.freeGamePriceYen,18:1,21:g.sequenceNumber+"本目／結果日時（集計基準）／"+g.results.map(r=>r.rank+"位："+r.customer.internalName+"（"+r.customer.customerCode+"）").join("／"),22:g.freeGamePriceYen===null?"単価未記録":"確定"});
   for(const v of report.visits)row("来店明細",v.customer.internalName,{3:at(v.checkedInAt),4:at(v.checkedOutAt),20:v.customer.customerCode,22:v.checkedOutAt?"退店済み":"来店中"});
   row("注記","CSVの集計行",{21:"集計・区分別集計と各明細は同じ金額を含みます。金額列全体をSUMせず、区分で対象行を選んでください。"});

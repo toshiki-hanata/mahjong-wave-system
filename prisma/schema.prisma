@@ -91,6 +91,8 @@ enum CampaignProgressStatus {
 }
 
 model Store {
+  reportProducts DailyReportProduct[]
+  reportStockMoves DailyReportStockMove[]
   reportNotes DailyReportNote[]
   reportWorkers DailyReportWorker[]
   reportShifts DailyReportShift[]
@@ -476,6 +478,7 @@ model Game {
 // A business day is explicitly opened/closed; midnight never closes it automatically.
 // The partial unique index for one open day per store lives in the migration.
 model BusinessDay {
+  reportStockMoves DailyReportStockMove[]
   reportNotes DailyReportNote[]
   reportShifts DailyReportShift[]
   reportCashEntries DailyReportCashEntry[]
@@ -919,6 +922,7 @@ model DailyReportShift {
   @@index([storeId, workerId, startedAt])
 }
 model DailyReportCashEntry {
+  inventoryMove DailyReportStockMove?
   customerId String?
   @@index([storeId, customerId])
   serviceDetails Json?
@@ -974,4 +978,48 @@ model DailyReportNote {
   responsibleStaff Staff @relation("ReportNoteResponsible",fields:[storeId,responsibleStaffId],references:[storeId,id],onDelete:Restrict)
   recordedByStaff Staff @relation("ReportNoteRecorder",fields:[storeId,recordedByStaffId],references:[storeId,id],onDelete:Restrict)
   @@unique([storeId,businessDayId,revision])
+}
+
+model DailyReportProduct {
+ id String @id @default(cuid())
+ storeId String
+ name String @db.VarChar(80)
+ category String @db.VarChar(12)
+ unitPriceYen Int
+ targetQuantity Int
+ stockQuantity Int @default(0)
+ revision Int @default(1)
+ isActive Boolean @default(true)
+ createdAt DateTime @default(now()) @db.Timestamptz(3)
+ updatedAt DateTime @updatedAt @db.Timestamptz(3)
+ store Store @relation(fields:[storeId],references:[id],onDelete:Restrict)
+ moves DailyReportStockMove[]
+ @@unique([storeId,id])
+ @@index([storeId,isActive,name])
+}
+model DailyReportStockMove {
+ id String @id @default(cuid())
+ storeId String
+ businessDayId String
+ productId String
+ productName String @db.VarChar(80)
+ category String @db.VarChar(12)
+ kind String @db.VarChar(12)
+ quantity Int
+ signedQuantity Int
+ unitPriceYen Int
+ amountYen Int
+ cashEntryId String?
+ description String @db.VarChar(300)
+ occurredAt DateTime @db.Timestamptz(3)
+ createdAt DateTime @default(now()) @db.Timestamptz(3)
+ voidedAt DateTime? @db.Timestamptz(3)
+ voidReason String? @db.VarChar(300)
+ store Store @relation(fields:[storeId],references:[id],onDelete:Restrict)
+ businessDay BusinessDay @relation(fields:[storeId,businessDayId],references:[storeId,id],onDelete:Restrict)
+ product DailyReportProduct @relation(fields:[storeId,productId],references:[storeId,id],onDelete:Restrict)
+ cashEntry DailyReportCashEntry? @relation(fields:[storeId,cashEntryId],references:[storeId,id],onDelete:Restrict)
+ @@unique([storeId,cashEntryId])
+ @@index([storeId,businessDayId,occurredAt])
+ @@index([storeId,productId,occurredAt])
 }

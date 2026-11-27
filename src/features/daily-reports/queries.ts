@@ -1,6 +1,7 @@
 import "server-only";
 import { Prisma, type PrismaClient } from "@prisma/client";
 import { authorizeReportOwner, requireReportDay, type ReportActor } from "./service";
+import { readReportInventory } from "./inventory-service";
 import { summarizeReportCash } from "./cash-summary";
 import { calculateReportWage, type WorkBreak } from "./payroll";
 import { CASH_KINDS, type CashKind, ReportError } from "./policy";
@@ -9,14 +10,15 @@ export async function reportWorkers(db:PrismaClient,actor:ReportActor){return db
 export async function readDailyReport(db:PrismaClient,actor:ReportActor,dayId:string,exportAudit=false){
   return db.$transaction(async tx=>{
     const owner=await authorizeReportOwner(tx,actor),day=await requireReportDay(tx,actor,dayId);
-    const[games,visits,shifts,cash,workers,reportNotes,responsibleStaff]=await Promise.all([
+    const[games,visits,shifts,cash,workers,reportNotes,responsibleStaff,inventory]=await Promise.all([
       tx.game.findMany({where:{storeId:actor.storeId,businessDayId:day.id,status:"CONFIRMED"},orderBy:[{effectiveAt:"asc"},{id:"asc"}],take:5001,select:{id:true,freeGamePriceYen:true,effectiveAt:true,sequenceNumber:true,results:{orderBy:[{rank:"asc"},{position:"asc"}],select:{rank:true,position:true,customer:{select:{internalName:true,customerCode:true}}}},tableSession:{select:{mahjongTable:{select:{name:true}}}}}}),
       tx.visit.findMany({where:{storeId:actor.storeId,businessDayId:day.id,customer:{is:{participantStaffId:null}}},orderBy:[{checkedInAt:"asc"},{id:"asc"}],take:5001,select:{id:true,customerId:true,checkedInAt:true,checkedOutAt:true,status:true,customer:{select:{internalName:true,customerCode:true}}}}),
       tx.dailyReportShift.findMany({where:{storeId:actor.storeId,businessDayId:day.id},orderBy:[{startedAt:"asc"},{id:"asc"}],take:501}),
-      tx.dailyReportCashEntry.findMany({where:{storeId:actor.storeId,businessDayId:day.id},orderBy:[{occurredAt:"asc"},{id:"asc"}],take:2001}),
+      tx.dailyReportCashEntry.findMany({include:{inventoryMove:{select:{id:true}}},where:{storeId:actor.storeId,businessDayId:day.id},orderBy:[{occurredAt:"asc"},{id:"asc"}],take:2001}),
       tx.dailyReportWorker.findMany({where:{storeId:actor.storeId},orderBy:[{isActive:"desc"},{name:"asc"}],take:500}),
       tx.dailyReportNote.findMany({where:{storeId:actor.storeId,businessDayId:day.id},orderBy:{revision:"desc"},take:101}),
       tx.staff.findMany({where:{storeId:actor.storeId,isActive:true},select:{id:true,name:true},orderBy:[{name:"asc"},{id:"asc"}],take:501}),
+      readReportInventory(tx,actor,day),
     ]);
     if(reportNotes.length>100||responsibleStaff.length>500||games.length>5000||visits.length>5000||shifts.length>500||cash.length>2000)throw new ReportError("1営業日の出力上限を超えています。記録を省略せず停止しました。");
     const workTotals=new Map<string,number>();
@@ -26,7 +28,7 @@ export async function readDailyReport(db:PrismaClient,actor:ReportActor,dayId:st
       return{id,name:list[0]?.workerName??money[0]?.workerName??workers.find(w=>w.id===id)?.name??"従業員",shifts:list.length,workedMinutes:list.reduce((a,s)=>a+(s.wage?.workedMinutes??0),0),paidMinutes:list.reduce((a,s)=>a+(s.wage?.paidMinutes??0),0),pending,grossYen,outYen,returnedYen,netOutYen,payableYen,paidYen,balanceYen:payableYen===null?null:payableYen-paidYen};});
     const freeRevenueYen=games.reduce((a,g)=>a+(g.freeGamePriceYen??0),0),salesCash=activeCash.filter(c=>CASH_KINDS[c.kind as CashKind]?.sales).reduce((a,c)=>a+c.amountYen,0),otherInYen=activeCash.filter(c=>CASH_KINDS[c.kind as CashKind]?.direction==="IN"&&!CASH_KINDS[c.kind as CashKind].sales).reduce((a,c)=>a+c.amountYen,0),outYen=activeCash.filter(c=>CASH_KINDS[c.kind as CashKind]?.direction==="OUT").reduce((a,c)=>a+c.amountYen,0);
     if(exportAudit)await tx.auditLog.create({data:{storeId:actor.storeId,actorStaffId:actor.staffId,action:"DAILY_REPORT_EXPORT",entityType:"BusinessDay",entityId:day.id,metadata:{visits:visits.length,shifts:shifts.length,cashEntries:cash.length}}});
-    return{storeName:owner.store.name,day,generatedAt:new Date(),reportNotes,responsibleStaff,games,visits,shifts:shiftRows,cash,workers,labor,cashSummary:summarizeReportCash(cash),summary:{freeGames:games.length,freeRevenueYen,missingGamePrice:games.filter(g=>g.freeGamePriceYen===null).length,visitCount:visits.length,customerCount:new Set(visits.map(v=>v.customerId)).size,salesYen:freeRevenueYen+salesCash,otherInYen,outYen,balanceYen:freeRevenueYen+salesCash+otherInYen-outYen,pendingWages:labor.filter(l=>l.pending).length,grossYen: labor.some(l=>l.pending)?null:labor.reduce((a,l)=>a+(l.grossYen??0),0)}};
+    return{storeName:owner.store.name,day,generatedAt:new Date(),inventory,reportNotes,responsibleStaff,games,visits,shifts:shiftRows,cash,workers,labor,cashSummary:summarizeReportCash(cash),summary:{freeGames:games.length,freeRevenueYen,missingGamePrice:games.filter(g=>g.freeGamePriceYen===null).length,visitCount:visits.length,customerCount:new Set(visits.map(v=>v.customerId)).size,salesYen:freeRevenueYen+salesCash,otherInYen,outYen,balanceYen:freeRevenueYen+salesCash+otherInYen-outYen,pendingWages:labor.filter(l=>l.pending).length,grossYen: labor.some(l=>l.pending)?null:labor.reduce((a,l)=>a+(l.grossYen??0),0)}};
   },{isolationLevel:Prisma.TransactionIsolationLevel.RepeatableRead,maxWait:10000,timeout:30000});
 }
 export type DailyReport=Awaited<ReturnType<typeof readDailyReport>>;
