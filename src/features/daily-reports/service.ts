@@ -73,16 +73,21 @@ export async function recordReportCash(db:Pick<PrismaClient,"$transaction">,raw:
     if(CASH_KINDS[input.kind].worker&&!worker)throw new ReportError("対象の従業員を確認してください。");
     if(worker)await ensureOutBalance(tx,actor,day.id,worker.id,input);
     if(await tx.dailyReportCashEntry.count({where:{storeId:actor.storeId,businessDayId:day.id}})>=2000)throw new ReportError("入出金記録の上限です。");
-    const customer=input.service?await tx.customer.findUnique({where:{storeId_customerCode:{storeId:actor.storeId,customerCode:input.service.customerCode}},select:{id:true,internalName:true,isActive:true,participantStaffId:true}}):null;
+    const targetCode=input.service?.customerCode??input.customerCode;
+    const customer=targetCode?await tx.customer.findUnique({where:{storeId_customerCode:{storeId:actor.storeId,customerCode:targetCode}},select:{id:true,internalName:true,isActive:true,participantStaffId:true}}):null;
     if(input.service&&(!customer||!customer.isActive||customer.participantStaffId))throw new ReportError("サービス料の対象会員を確認してください。");
+    if(input.customerCode&&(!customer||customer.participantStaffId||(!customer.isActive&&input.kind==="GUEST_OUT")))throw new ReportError("ゲストアウトの対象会員を確認してください。");
+    if(input.customerCode&&customer)await ensureGuestBalance(tx,actor,day.id,customer.id,input);
+    const guestDetails=input.customerCode&&customer?{version:1,customerName:customer.internalName,customerCode:input.customerCode}:undefined;
     const serviceDetails=input.service&&customer?{version:1,...input.service,customerName:customer.internalName}:undefined;
-    const row=await tx.dailyReportCashEntry.create({data:{customerId:customer?.id,serviceDetails,storeId:actor.storeId,businessDayId:day.id,workerId:worker?.id,workerName:worker?.name,kind:input.kind,amountYen:input.amountYen,description:input.description,occurredAt}});return{id:row.id,after:{kind:input.kind,amountYen:input.amountYen,workerId:worker?.id??null,description:input.description,occurredAt:occurredAt.toISOString()}};
+    const row=await tx.dailyReportCashEntry.create({data:{customerId:customer?.id,serviceDetails,guestDetails,storeId:actor.storeId,businessDayId:day.id,workerId:worker?.id,workerName:worker?.name,kind:input.kind,amountYen:input.amountYen,description:input.description,occurredAt}});return{id:row.id,after:{kind:input.kind,amountYen:input.amountYen,workerId:worker?.id??null,description:input.description,occurredAt:occurredAt.toISOString()}};
   });
 }
 export async function voidReportCash(db:Pick<PrismaClient,"$transaction">,raw:unknown,actor:ReportActor){
   const input=voidCashSchema.parse(raw);return mutate(db,actor,"CASH_VOID",input,input.requestKey,async tx=>{
     await requireReportDay(tx,actor,input.businessDayId);const old=await tx.dailyReportCashEntry.findFirst({where:{id:input.entryId,storeId:actor.storeId,businessDayId:input.businessDayId}});if(!old||old.voidedAt)throw new ReportError("すでに取消済み、または対象の記録を確認できません。");
     if(await tx.dailyReportStockMove.findFirst({where:{storeId:actor.storeId,cashEntryId:old.id},select:{id:true}}))throw new ReportError("商品販売の入金は在庫明細から取り消してください。");
+    if((old.kind==="GUEST_OUT"||old.kind==="GUEST_RETURN")&&old.customerId)await ensureGuestBalance(tx,actor,input.businessDayId,old.customerId,{kind:"NONE",amountYen:0},old.id);
     if(old.workerId)await ensureOutBalance(tx,actor,input.businessDayId,old.workerId,{kind:"NONE",amountYen:0},old.id);
     await tx.dailyReportCashEntry.update({where:{id:old.id},data:{voidedAt:new Date(),voidReason:input.reason}});return{id:old.id,before:{kind:old.kind,amountYen:old.amountYen},after:{voided:true,reason:input.reason}};
   });
@@ -100,4 +105,9 @@ export async function saveReportNote(db:Pick<PrismaClient,"$transaction">,raw:un
   const recorder=await tx.staff.findFirstOrThrow({where:{storeId:actor.storeId,id:actor.staffId},select:{name:true}}),row=await tx.dailyReportNote.create({data:{storeId:actor.storeId,businessDayId:input.businessDayId,revision:(old?.revision??0)+1,responsibleStaffId:responsible.id,responsibleName:responsible.name,recordedByStaffId:actor.staffId,recordedByName:recorder.name,memo:input.memo,confirmed:input.confirmed,reason:input.reason}});
   return{id:row.id,before:old?{revision:old.revision,responsibleStaffId:old.responsibleStaffId}:null,after:{revision:row.revision,responsibleStaffId:row.responsibleStaffId,confirmed:row.confirmed,reason:input.reason}};
  });
+}
+
+async function ensureGuestBalance(tx:Prisma.TransactionClient,actor:ReportActor,dayId:string,customerId:string,addition:{kind:string;amountYen:number},excludeId?:string){
+ const rows=await tx.dailyReportCashEntry.groupBy({by:["kind"],where:{storeId:actor.storeId,businessDayId:dayId,customerId,voidedAt:null,...(excludeId?{id:{not:excludeId}}:{}),kind:{in:["GUEST_OUT","GUEST_RETURN"]}},_sum:{amountYen:true}}),out=(rows.find(r=>r.kind==="GUEST_OUT")?._sum.amountYen??0)+(addition.kind==="GUEST_OUT"?addition.amountYen:0),returned=(rows.find(r=>r.kind==="GUEST_RETURN")?._sum.amountYen??0)+(addition.kind==="GUEST_RETURN"?addition.amountYen:0);
+ if(returned>out)throw new ReportError("ゲストの戻し入金が同じ営業日の出金を超えます。翌営業日への繰越しは行いません。");
 }

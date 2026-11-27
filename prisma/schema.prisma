@@ -926,6 +926,7 @@ model DailyReportCashEntry {
   customerId String?
   @@index([storeId, customerId])
   serviceDetails Json?
+  guestDetails Json?
   customer Customer? @relation(fields: [storeId, customerId], references: [storeId, id], onDelete: Restrict)
   id String @id @default(cuid())
   storeId String

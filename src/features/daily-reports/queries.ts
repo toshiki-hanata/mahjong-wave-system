@@ -2,6 +2,8 @@ import "server-only";
 import { Prisma, type PrismaClient } from "@prisma/client";
 import { authorizeReportOwner, requireReportDay, type ReportActor } from "./service";
 import { readReportInventory } from "./inventory-service";
+import { summarizeGuestCash } from "./guest-cash";
+import { paperReportSummary } from "./paper-summary";
 import { summarizeReportCash } from "./cash-summary";
 import { calculateReportWage, type WorkBreak } from "./payroll";
 import { CASH_KINDS, type CashKind, ReportError } from "./policy";
@@ -28,7 +30,7 @@ export async function readDailyReport(db:PrismaClient,actor:ReportActor,dayId:st
       return{id,name:list[0]?.workerName??money[0]?.workerName??workers.find(w=>w.id===id)?.name??"従業員",shifts:list.length,workedMinutes:list.reduce((a,s)=>a+(s.wage?.workedMinutes??0),0),paidMinutes:list.reduce((a,s)=>a+(s.wage?.paidMinutes??0),0),pending,grossYen,outYen,returnedYen,netOutYen,payableYen,paidYen,balanceYen:payableYen===null?null:payableYen-paidYen};});
     const freeRevenueYen=games.reduce((a,g)=>a+(g.freeGamePriceYen??0),0),salesCash=activeCash.filter(c=>CASH_KINDS[c.kind as CashKind]?.sales).reduce((a,c)=>a+c.amountYen,0),otherInYen=activeCash.filter(c=>CASH_KINDS[c.kind as CashKind]?.direction==="IN"&&!CASH_KINDS[c.kind as CashKind].sales).reduce((a,c)=>a+c.amountYen,0),outYen=activeCash.filter(c=>CASH_KINDS[c.kind as CashKind]?.direction==="OUT").reduce((a,c)=>a+c.amountYen,0);
     if(exportAudit)await tx.auditLog.create({data:{storeId:actor.storeId,actorStaffId:actor.staffId,action:"DAILY_REPORT_EXPORT",entityType:"BusinessDay",entityId:day.id,metadata:{visits:visits.length,shifts:shifts.length,cashEntries:cash.length}}});
-    return{storeName:owner.store.name,day,generatedAt:new Date(),inventory,reportNotes,responsibleStaff,games,visits,shifts:shiftRows,cash,workers,labor,cashSummary:summarizeReportCash(cash),summary:{freeGames:games.length,freeRevenueYen,missingGamePrice:games.filter(g=>g.freeGamePriceYen===null).length,visitCount:visits.length,customerCount:new Set(visits.map(v=>v.customerId)).size,salesYen:freeRevenueYen+salesCash,otherInYen,outYen,balanceYen:freeRevenueYen+salesCash+otherInYen-outYen,pendingWages:labor.filter(l=>l.pending).length,grossYen: labor.some(l=>l.pending)?null:labor.reduce((a,l)=>a+(l.grossYen??0),0)}};
+    const cashSummary=summarizeReportCash(cash);return{guests:summarizeGuestCash(cash),paperSummary:paperReportSummary(freeRevenueYen,cashSummary.totals),storeName:owner.store.name,day,generatedAt:new Date(),inventory,reportNotes,responsibleStaff,games,visits,shifts:shiftRows,cash,workers,labor,cashSummary,summary:{freeGames:games.length,freeRevenueYen,missingGamePrice:games.filter(g=>g.freeGamePriceYen===null).length,visitCount:visits.length,customerCount:new Set(visits.map(v=>v.customerId)).size,salesYen:freeRevenueYen+salesCash,otherInYen,outYen,balanceYen:freeRevenueYen+salesCash+otherInYen-outYen,pendingWages:labor.filter(l=>l.pending).length,grossYen: labor.some(l=>l.pending)?null:labor.reduce((a,l)=>a+(l.grossYen??0),0)}};
   },{isolationLevel:Prisma.TransactionIsolationLevel.RepeatableRead,maxWait:10000,timeout:30000});
 }
 export type DailyReport=Awaited<ReturnType<typeof readDailyReport>>;
