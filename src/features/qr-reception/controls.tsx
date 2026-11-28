@@ -9,6 +9,11 @@ import { approveQrReceptionAction, rejectQrReceptionAction, updateQrReceptionAct
 const subscribe = () => () => {};
 const ready = () => true;
 const pendingHydration = () => false;
+export function ReceptionCompletion({approved=false,code}:{approved?:boolean;code?:string}) {
+  const router=useRouter();
+  useEffect(()=>{const timer=setTimeout(()=>router.replace("/member"),5000);return()=>clearTimeout(timer);},[router]);
+  return <section className="panel qr-reception-card"><h1>{approved?"受付完了しました":"受付申請を受け付けました"}</h1>{!approved&&<p>店員が確認します。この画面でお待ちいただく必要はありません。</p>}{code&&<p>受付番号：{code}</p>}<p>5秒後にマイページへ移動します。</p><a className="button button-primary" href="/member">今すぐマイページへ</a><p className="qr-reception-help">ログインしていない場合は、ログイン画面へ進みます。</p></section>;
+}
 export function ReceptionRefresh({ waiting = false }: { waiting?: boolean }) {
   const router = useRouter();
   useEffect(() => { if (!waiting) return; const timer = setInterval(() => { if (!document.hidden) router.refresh(); }, 5000); return () => clearInterval(timer); }, [router, waiting]);
@@ -19,11 +24,12 @@ export function ReceptionSubmitForm({ storeId, qrKey, token }: { storeId: string
   const [state, action, pending] = useRetryableActionState(submitQrReceptionAction.bind(null, storeId, qrKey), {});
   const [requestToken] = useState(token), [name, setName] = useState("");
   useUnsavedDraft(Boolean(name) && !state.success);
+  if(state.success)return <ReceptionCompletion/>;
   return <form action={action} className="qr-reception-form">
     <input type="hidden" name="token" value={requestToken} />
     <label htmlFor="reception-name">お名前・呼び名</label>
     <input id="reception-name" name="name" value={name} onChange={e => setName(e.target.value)} disabled={pending || !hydrated} required maxLength={120} autoComplete="name" placeholder="店員に伝わるお名前" />
-    <p>送信後、受付番号を店員に見せてください。店員の確認で来店受付が完了します。</p>
+    <p>送信後はマイページへ進みます。店員が確認すると来店受付が完了します。</p>
     {state.message && <p role="alert" className="qr-reception-error">{state.message}</p>}
     <button className="button button-primary" disabled={pending || !hydrated}>{pending ? "送信中…" : "来店を申請する"}</button>
   </form>;
