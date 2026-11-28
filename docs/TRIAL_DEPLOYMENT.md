@@ -132,3 +132,11 @@ Neon無料プランを確認し、計算リソースなし分岐br-billowing-bro
 固定URLで入口38+15項目、既存STAFFの5業務画面/QR保持/顧客入口/日報拒否、OWNERの4画面/幅390px/JS例外0を読み取り確認。顧客・対局・ポイントの書込/アカウント再設定なし。全531件/型/lint/ビルドの既存検証に加え、11/29本番依存audit0・秘密値照合0。未知の脆弱性や実運用受入まで保証しない。
 
 更新・切戻し：今回の公開記録とソースを確認して同じ選別→隔離Preview検証→必要な追加migration→試運転Preview→固定URL alias。障害時は追加データを削除せず、直前Preview dpl_7XpWHLtu97wTNcL74qnJPhb7JcHRへaliasを戻す（旧版は6桁必須へ戻る）。DBの復旧は入力停止・差分確認・隔離復元後に判断する。証跡はGit外trial-release-20261129。main/有料契約/本番公開/モック公開は変更なし。
+
+## 2026-11-29 QR完了遷移・順位専用入力を試運転へ反映
+
+固定URLをPreview dpl_3aKZkEXorMuvy5PPW6Hmj5tP7B7X（https://mahjong-wave-trial-ovg03svit-tsudatsu-diet.vercel.app）へ更新。業務ソースaa87a35、選別213ファイル。未コミットの退店ポイント/クーポン実装は混ぜていない。DB変更なし、保持対象DBは27件のmigration完了のまま。
+
+隔離HTTPSで順位入力18項目、QR遷移21項目、Chrome/WebKit390pxを確認。QRは未承認なら「受付申請を受け付けました」、承認済みなら「受付完了しました」を表示し、約5秒後に/memberへ進む。店員の毎回承認、既存の本人認証、未ログイン時のログイン誘導を維持。新規半荘は1〜3位を選ぶと4位を補完し、順位保存から次半荘へ1ボタンで進む。既存の点数履歴と責任者の補完/訂正は保持。
+
+固定URLで入口38+15、既存STAFFの5業務画面/QR保持/顧客入口/日報拒否、OWNERのパスワードのみログイン/4日報画面を読み取り確認。業務データ・MFA登録・アカウントの変更なし。実iPhone/Androidは未確認。切戻し対象は直前Preview dpl_4m37bEMviWRtpVHwT1pLsd5xTgax。証跡はGit外qr-rank-release-20261129。モック公開/main/有料契約/Production公開は変更なし。
