@@ -1,3 +1,4 @@
+import { StaffCheckoutNotice } from "@/features/points/rewards-panels";
 import { StaffParticipationForm } from "@/features/staff-participation/staff-participation-form";
 import { getAvailableStaffParticipants } from "@/features/staff-participation/staff-participation-queries";
 import { participantName } from "@/features/staff-participation/participant-policy";
@@ -14,7 +15,7 @@ import { QuickReceptionForm } from "@/features/visits/quick-reception-form";
 
 import { qrReceptionEnabled } from "@/features/qr-reception/policy";
 
-type VisitsPageProps = { searchParams: Promise<{ q?: string | string[]; notice?: string | string[] }> };
+type VisitsPageProps = { searchParams: Promise<{ q?: string | string[]; notice?: string | string[]; receipt?: string | string[] }> };
 
 function first(value: string | string[] | undefined): string {
   return Array.isArray(value) ? value[0] ?? "" : value ?? "";
@@ -50,6 +51,7 @@ export default async function VisitsPage({ searchParams }: VisitsPageProps) {
 
     {notice === "staff-joined" && <p className="visit-notice" role="status">スタッフを待機に追加しました。卓画面で席を選択できます。</p>}
     {notice === "checked-out" && <p className="visit-notice" role="status">チェックアウトしました。</p>}
+    {notice==="checked-out"&&process.env.CHECKOUT_POINTS_ENABLED==="true"&&prisma&&first(params.receipt)&&<StaffCheckoutNotice database={prisma} actor={{storeId:staff.storeId,staffId:staff.id,sessionVersion:staff.sessionVersion}} visitId={first(params.receipt)}/>}
     {!prisma && <p className="visit-notice" role="status">データベースに接続できません。</p>}
 
     {qrReceptionEnabled() && <section className="panel qr-reception-entry"><p>お客さんのスマホからの申請を確認して受付できます。</p><Link className="button button-primary" href="/admin/reception-qr" prefetch={false}>店内QR・受付申請へ</Link></section>}

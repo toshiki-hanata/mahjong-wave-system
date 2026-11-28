@@ -5,8 +5,10 @@ import { recordAuditLog } from "@/lib/audit-log";
 import { lockBusinessStore, requireOpenBusinessDay } from "@/features/business-days/business-day-service";
 import { staffParticipantsAreActive } from "@/features/staff-participation/participant-availability";
 
+import { awardCheckoutPoints } from "@/features/points/checkout-service";
+
 type TransactionDatabase = Pick<PrismaClient, "$transaction">;
-type VisitContext = { storeId: string; staffId: string };
+type VisitContext = { storeId: string; staffId: string; sessionVersion?: number };
 
 export class VisitCustomerUnavailableError extends Error {
   constructor() { super("Customer is unavailable."); this.name = "VisitCustomerUnavailableError"; }
@@ -215,7 +217,7 @@ export async function checkOutVisit(
 
     const current = await tx.visit.findFirst({
       where: { id: visitId, storeId: context.storeId },
-      select: { id: true, customerId: true, status: true },
+      select: { id: true, customerId: true, businessDayId: true, status: true },
     });
     if (!current) return false;
     if (current.status === VisitStatus.PLAYING || current.status !== VisitStatus.WAITING) {
@@ -229,6 +231,7 @@ export async function checkOutVisit(
     });
     if (updated.count !== 1) throw new InvalidVisitTransitionError();
 
+    await awardCheckoutPoints(tx,current,context);
     await recordAuditLog({
       storeId: context.storeId,
       actorStaffId: context.staffId,

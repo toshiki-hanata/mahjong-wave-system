@@ -50,6 +50,7 @@ enum GameStatus {
 }
 
 enum PointEntryKind {
+  CHECKOUT
   ADJUST
   REVERSE
 }
@@ -91,6 +92,12 @@ enum CampaignProgressStatus {
 }
 
 model Store {
+  checkoutPointReceipts CheckoutPointReceipt[]
+  pointYakumanDays PointYakumanDay[]
+  pointCouponGoals PointCouponGoal[]
+  pointCoupons PointCoupon[]
+  pointOperations PointOperation[]
+
   reportSetRate DailyReportSetRate?
   reportSetEntries DailyReportSetEntry[]
   reportProducts DailyReportProduct[]
@@ -139,6 +146,11 @@ model Store {
 }
 
 model Staff {
+  checkoutPointReceipts CheckoutPointReceipt[]
+  pointYakumanDays PointYakumanDay[]
+  redeemedPointCoupons PointCoupon[] @relation("PointCouponRedeemer")
+  pointOperations PointOperation[]
+
   reportNotesResponsible DailyReportNote[] @relation("ReportNoteResponsible")
   reportNotesRecorded DailyReportNote[] @relation("ReportNoteRecorder")
   dailyReportRequests DailyReportRequest[]
@@ -212,6 +224,10 @@ model AuditLog {
 }
 
 model Customer {
+  checkoutPointReceipts CheckoutPointReceipt[]
+  pointYakumanDays PointYakumanDay[]
+  pointCoupons PointCoupon[]
+
   reportCashEntries DailyReportCashEntry[]
   id           String    @id @default(cuid())
   storeId      String
@@ -298,6 +314,8 @@ model CustomerPairing {
 }
 
 model PointLedgerEntry {
+  checkoutPointReceipt CheckoutPointReceipt?
+
   id             String @id @default(cuid())
   storeId        String
   customerId     String
@@ -326,6 +344,8 @@ model PointLedgerEntry {
 }
 
 model Visit {
+  checkoutPointReceipt CheckoutPointReceipt?
+
   id           String      @id @default(cuid())
   storeId      String
   customerId   String
@@ -481,6 +501,9 @@ model Game {
 // A business day is explicitly opened/closed; midnight never closes it automatically.
 // The partial unique index for one open day per store lives in the migration.
 model BusinessDay {
+  checkoutPointReceipts CheckoutPointReceipt[]
+  pointYakumanDays PointYakumanDay[]
+
   reportSetEntries DailyReportSetEntry[]
   reportStockMoves DailyReportStockMove[]
   reportNotes DailyReportNote[]
@@ -1064,4 +1087,93 @@ model DailyReportSetEntry {
  @@unique([storeId,cashEntryId])
  @@index([storeId,businessDayId,startedAt])
  @@index([storeId,mahjongTableId,startedAt,endedAt])
+}
+
+model CheckoutPointReceipt {
+  id String @id @default(cuid())
+  storeId String
+  customerId String
+  businessDayId String
+  visitId String
+  actorStaffId String
+  ledgerEntryId String?
+  earnedPoints Int
+  balanceAfter Int
+  breakdown Json
+  needsReview Boolean @default(false)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  store Store @relation(fields:[storeId],references:[id],onDelete:Restrict)
+  customer Customer @relation(fields:[storeId,customerId],references:[storeId,id],onDelete:Restrict)
+  day BusinessDay @relation(fields:[storeId,businessDayId],references:[storeId,id],onDelete:Restrict)
+  visit Visit @relation(fields:[storeId,visitId],references:[storeId,id],onDelete:Restrict)
+  actor Staff @relation(fields:[storeId,actorStaffId],references:[storeId,id],onDelete:Restrict)
+  ledger PointLedgerEntry? @relation(fields:[storeId,customerId,ledgerEntryId],references:[storeId,customerId,id],onDelete:Restrict)
+  coupons PointCoupon[]
+  @@unique([storeId,visitId])
+  @@unique([storeId,customerId,id])
+  @@unique([storeId,customerId,ledgerEntryId])
+  @@index([storeId,customerId,businessDayId])
+}
+model PointYakumanDay {
+  id String @id @default(cuid())
+  storeId String
+  customerId String
+  businessDayId String
+  actorStaffId String
+  count Int @default(0)
+  revision Int @default(1)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  store Store @relation(fields:[storeId],references:[id],onDelete:Restrict)
+  customer Customer @relation(fields:[storeId,customerId],references:[storeId,id],onDelete:Restrict)
+  day BusinessDay @relation(fields:[storeId,businessDayId],references:[storeId,id],onDelete:Restrict)
+  actor Staff @relation(fields:[storeId,actorStaffId],references:[storeId,id],onDelete:Restrict)
+  @@unique([storeId,customerId,businessDayId])
+}
+model PointCouponGoal {
+  id String @id @default(cuid())
+  storeId String
+  threshold Int
+  title String @db.VarChar(80)
+  description String @db.VarChar(500)
+  isActive Boolean @default(true)
+  revision Int @default(1)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  store Store @relation(fields:[storeId],references:[id],onDelete:Restrict)
+  coupons PointCoupon[]
+  @@unique([storeId,id])
+  @@index([storeId,isActive,threshold])
+}
+model PointCoupon {
+  id String @id @default(cuid())
+  storeId String
+  customerId String
+  goalId String
+  receiptId String
+  threshold Int
+  title String @db.VarChar(80)
+  description String @db.VarChar(500)
+  redeemedAt DateTime? @db.Timestamptz(3)
+  redeemedByStaffId String?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  store Store @relation(fields:[storeId],references:[id],onDelete:Restrict)
+  customer Customer @relation(fields:[storeId,customerId],references:[storeId,id],onDelete:Restrict)
+  goal PointCouponGoal @relation(fields:[storeId,goalId],references:[storeId,id],onDelete:Restrict)
+  receipt CheckoutPointReceipt @relation(fields:[storeId,customerId,receiptId],references:[storeId,customerId,id],onDelete:Restrict)
+  redeemer Staff? @relation("PointCouponRedeemer",fields:[storeId,redeemedByStaffId],references:[storeId,id],onDelete:Restrict)
+  @@unique([storeId,customerId,goalId])
+  @@index([storeId,customerId,createdAt])
+}
+model PointOperation {
+  id String @id @default(cuid())
+  storeId String
+  actorStaffId String
+  requestKey String @db.VarChar(36)
+  operation String @db.VarChar(32)
+  inputHash String @db.VarChar(64)
+  entityId String
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  store Store @relation(fields:[storeId],references:[id],onDelete:Restrict)
+  actor Staff @relation(fields:[storeId,actorStaffId],references:[storeId,id],onDelete:Restrict)
+  @@unique([storeId,requestKey])
 }

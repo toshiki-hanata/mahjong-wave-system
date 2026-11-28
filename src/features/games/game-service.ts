@@ -1,3 +1,4 @@
+import { flagCheckoutPointReview } from "@/features/points/checkout-service";
 import "server-only";
 
 import { Prisma, GameStatus, TableSessionStatus, VisitStatus, type PrismaClient } from "@prisma/client";
@@ -150,6 +151,8 @@ export async function correctGame(database: Database, input: { gameId: string; i
     });
     await tx.game.update({ where: { id: original.id }, data: { status: GameStatus.CORRECTED, correctedByGameId: game.id, correctedByStaffId: context.staffId, correctedAt: new Date(), correctionReason: input.reason } });
     await tx.game.update({ where: { id: game.id }, data: { status: GameStatus.CONFIRMED } });
+    const pointChanges=priorResults.filter(old=>(old.rank===1)!==(results.find(next=>next.customerId===old.customerId)?.rank===1)).map(row=>row.customerId);
+    await flagCheckoutPointReview(tx,context,pointChanges,original.businessDayId,game.id);
     await recordAuditLog({ storeId: context.storeId, actorStaffId: context.staffId, action: "GAME_RESULT_VOID", entityType: "Game", entityId: original.id, metadata: { replacementGameId: game.id, reason: input.reason } }, tx);
     await recordAuditLog({ storeId: context.storeId, actorStaffId: context.staffId, action: "GAME_RESULT_CORRECT", entityType: "Game", entityId: game.id, metadata: { originalGameId: original.id, sequenceNumber: game.sequenceNumber, reason: input.reason } }, tx);
     return game;

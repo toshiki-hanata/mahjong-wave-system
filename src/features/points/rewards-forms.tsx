@@ -1,0 +1,30 @@
+"use client";
+import { useState } from "react";
+import { DraftStatus,useUnsavedDraft } from "@/components/forms/draft-guard";
+import { useRetryableActionState } from "@/components/forms/retryable-action";
+import { acknowledgePointReviewAction,saveCouponGoalAction,saveYakumanDayAction,redeemPointCouponAction,type RewardFormState } from "@/app/admin/(protected)/point-rewards/actions";
+type Goal={id?:string;threshold:number;title:string;description:string;isActive:boolean;revision:number};
+export function CouponGoalForm({goal,requestKey}:{goal?:Goal;requestKey:string}){
+  const[initial]=useState({threshold:goal?String(goal.threshold):"",title:goal?.title??"",description:goal?.description??"",isActive:goal?.isActive??true,reason:""}),[data,set]=useState(initial),[key]=useState(requestKey),[state,action,pending]=useRetryableActionState(saveCouponGoalAction,{} as RewardFormState),dirty=JSON.stringify(data)!==JSON.stringify(initial),ready=useUnsavedDraft(dirty),locked=pending||!ready;
+  return <form action={action} className="report-form"><DraftStatus dirty={dirty} pending={pending}/><input type="hidden" name="requestKey" value={key}/><input type="hidden" name="id" value={goal?.id??""}/><input type="hidden" name="revision" value={goal?.revision??0}/>
+    <label>必要な累計ポイント<input name="threshold" type="number" min={1} max={2147483647} required value={data.threshold} disabled={locked} onChange={e=>set({...data,threshold:e.target.value})}/></label>
+    <label>クーポン名<input name="title" maxLength={80} required value={data.title} disabled={locked} onChange={e=>set({...data,title:e.target.value})}/></label>
+    <label>クーポンの内容・利用条件<textarea name="description" maxLength={500} value={data.description} disabled={locked} onChange={e=>set({...data,description:e.target.value})}/></label>
+    <label><input type="checkbox" name="isActive" checked={data.isActive} disabled={locked} onChange={e=>set({...data,isActive:e.target.checked})}/>今後の退店で発行する</label>
+    <label>設定・変更の理由<input name="reason" maxLength={300} required value={data.reason} disabled={locked} onChange={e=>set({...data,reason:e.target.value})}/></label>
+    <p>目標達成後の退店時に1人1回発行します。ポイントは減りません。発行済みの内容は変えず、もう一度発行する特典は別に登録してください。</p>
+    <button className="button button-primary" disabled={locked}>{pending?"保存中…":"クーポン条件を保存"}</button>{state.message&&<p role="alert">{state.message}</p>}
+  </form>;
+}
+export function YakumanDayForm({customerId,businessDayId,count,revision,requestKey}:{customerId:string;businessDayId:string;count:number;revision:number;requestKey:string}){
+  const[value,set]=useState(String(count)),[reason,setReason]=useState(""),[confirmed,confirm]=useState(false),[key]=useState(requestKey),[state,action,pending]=useRetryableActionState(saveYakumanDayAction,{} as RewardFormState),dirty=value!==String(count)||Boolean(reason)||confirmed,ready=useUnsavedDraft(dirty),locked=pending||!ready;
+  return <form action={action} className="report-form"><DraftStatus dirty={dirty} pending={pending}/><input type="hidden" name="customerId" value={customerId}/><input type="hidden" name="businessDayId" value={businessDayId}/><input type="hidden" name="requestKey" value={key}/><input type="hidden" name="revision" value={revision}/><label>この営業日の役満合計回数<input name="count" type="number" min={0} max={1000} required value={value} onChange={e=>set(e.target.value)} disabled={locked}/></label><label>役満確認の理由・記録<input name="reason" required maxLength={300} value={reason} onChange={e=>setReason(e.target.value)} disabled={locked}/></label><label><input type="checkbox" name="confirmed" required checked={confirmed} onChange={e=>confirm(e.target.checked)} disabled={locked}/>本人と実際の役満回数を確認した</label><p>今は回数だけを記録し、1回5ptを退店確定時にまとめて付けます。</p><button className="button button-primary" disabled={locked}>{pending?"保存中…":"役満の回数を保存"}</button>{state.message&&<p role="alert">{state.message}</p>}</form>;
+}
+export function RedeemCouponForm({customerId,couponId,requestKey}:{customerId:string;couponId:string;requestKey:string}){
+  const[confirmed,set]=useState(false),[key]=useState(requestKey),[state,action,pending]=useRetryableActionState(redeemPointCouponAction,{} as RewardFormState),ready=useUnsavedDraft(confirmed),locked=pending||!ready;
+  return <form action={action} className="report-form"><input type="hidden" name="customerId" value={customerId}/><input type="hidden" name="couponId" value={couponId}/><input type="hidden" name="requestKey" value={key}/><label><input type="checkbox" name="confirmed" required checked={confirmed} onChange={e=>set(e.target.checked)} disabled={locked}/>本人と特典内容を確認し、退店後に特典を渡した</label><button className="button button-secondary" disabled={locked||!confirmed}>{pending?"保存中…":"このクーポンを利用済みにする"}</button>{state.message&&<p role="alert">{state.message}</p>}</form>;
+}
+export function AcknowledgePointReviewForm({customerId,reviewId,requestKey}:{customerId:string;reviewId:string;requestKey:string}){
+  const[reason,setReason]=useState(""),[confirmed,set]=useState(false),[key]=useState(requestKey),[state,action,pending]=useRetryableActionState(acknowledgePointReviewAction,{} as RewardFormState),ready=useUnsavedDraft(Boolean(reason)||confirmed),locked=pending||!ready;
+  return <form action={action} className="report-form"><input type="hidden" name="customerId" value={customerId}/><input type="hidden" name="reviewId" value={reviewId}/><input type="hidden" name="requestKey" value={key}/><p>必要なポイント調整は上の責任者用欄で先に記録してください。発行済みクーポンは有効のままです。</p><label>訂正内容の確認・対応の記録<input name="reason" required maxLength={300} value={reason} onChange={e=>setReason(e.target.value)} disabled={locked}/></label><label><input type="checkbox" name="confirmed" required checked={confirmed} onChange={e=>set(e.target.checked)} disabled={locked}/>ポイントを確認し、必要な対応を記録した</label><button className="button button-primary" disabled={locked||!confirmed}>{pending?"保存中…":"訂正の確認を完了する"}</button>{state.message&&<p role="alert">{state.message}</p>}</form>;
+}

@@ -4,6 +4,7 @@ import { requireStaffActionPermit } from "@/lib/auth/staff-action-permit";
 import { Prisma, VisitStatus } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { CheckoutPointError } from "@/features/points/checkout-service";
 import { requireRole } from "@/lib/auth/current-staff";
 import { prisma } from "@/lib/prisma";
 import {
@@ -89,9 +90,10 @@ export async function checkOutVisitAction(_previous: VisitActionState, formData:
 
   await requireStaffActionPermit(staff);
   try {
-    const checkedOut = await checkOutVisit(prisma, parsed.data.visitId, { storeId: staff.storeId, staffId: staff.id });
+    const checkedOut = await checkOutVisit(prisma, parsed.data.visitId, { storeId: staff.storeId, staffId: staff.id, sessionVersion: staff.sessionVersion });
     if (!checkedOut) return { message: "来店情報が見つかりません。" };
   } catch (error) {
+    if(error instanceof CheckoutPointError)return{message:error.message};
     if (error instanceof InvalidVisitTransitionError) {
       const visit = await prisma.visit.findFirst({
         where: { id: parsed.data.visitId, storeId: staff.storeId },
@@ -105,5 +107,5 @@ export async function checkOutVisitAction(_previous: VisitActionState, formData:
   revalidatePath("/admin/visits");
   revalidatePath("/admin/tables");
   revalidatePath("/admin");
-  redirect("/admin/visits?notice=checked-out");
+  redirect("/admin/visits?notice=checked-out"+(process.env.CHECKOUT_POINTS_ENABLED==="true"?"&receipt="+encodeURIComponent(parsed.data.visitId):""));
 }

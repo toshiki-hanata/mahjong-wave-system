@@ -1,0 +1,11 @@
+import { describe,it,expect } from "vitest";
+import { pointTargets,pointDifference,emptyPointParts,couponGoalInput,yakumanDayInput } from "./checkout-policy";
+describe("checkout point conditions",()=>{
+  it.each([[0,0],[4,0],[5,1],[9,1],[10,2],[15,3]])("awards a point for each complete five games: %i",(games,points)=>expect(pointTargets({consecutive:false,games,tops:0,yakuman:0}).fiveGames).toBe(points));
+  it("keeps visit, consecutive, first places and five-point yakuman separate",()=>expect(pointTargets({consecutive:true,games:10,tops:3,yakuman:2})).toEqual({visit:1,streak:1,fiveGames:2,tops:3,yakuman:10}));
+  it("awards only the additional entitlement after a same-day return",()=>expect(pointDifference({visit:1,streak:1,fiveGames:2,tops:3,yakuman:5},{visit:1,streak:1,fiveGames:1,tops:1,yakuman:5})).toEqual({points:3,needsReview:false,breakdown:{visit:0,streak:0,fiveGames:1,tops:2,yakuman:0}}));
+  it("does not duplicate or silently subtract earlier awards after result corrections",()=>expect(pointDifference({visit:1,streak:0,fiveGames:0,tops:0,yakuman:0},{visit:1,streak:0,fiveGames:1,tops:2,yakuman:0})).toEqual({points:0,needsReview:true,breakdown:emptyPointParts()}));
+  it("rejects invalid counters",()=>{expect(()=>pointTargets({consecutive:false,games:1,tops:2,yakuman:0})).toThrow();expect(()=>pointTargets({consecutive:false,games:-1,tops:0,yakuman:0})).toThrow();});
+  it("allows ordinary coupon titles and rejects control characters",()=>{const base={requestKey:"b34231c6-437e-4bcf-a818-3ec474521a7a",expectedRevision:0,threshold:10,title:"Coupon 10・ゲーム代バック",description:"店員に提示",isActive:true,reason:"設定"};expect(couponGoalInput.safeParse(base).success).toBe(true);expect(couponGoalInput.safeParse({...base,title:"bad\u0000title"}).success).toBe(false);});
+  it("requires explicit confirmation for yakuman records",()=>expect(yakumanDayInput.safeParse({customerId:"c",businessDayId:"d",requestKey:"b34231c6-437e-4bcf-a818-3ec474521a7a",expectedRevision:0,count:1,confirmed:false,reason:"確認"}).success).toBe(false));
+});

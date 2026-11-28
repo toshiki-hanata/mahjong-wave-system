@@ -5,6 +5,7 @@ import ts from "typescript";
 
 const protectedActions: Record<string, string[]> = {
   reports: ["saveWorkerAction", "saveShiftAction", "recordCashAction", "voidCashAction", "voidShiftAction", "saveReportNoteAction", "saveReportProductAction", "recordReportStockAction", "voidReportStockAction", "saveReportSetRatesAction", "recordReportSetEntryAction", "voidReportSetEntryAction"],
+  "point-rewards": ["acknowledgePointReviewAction","saveCouponGoalAction","saveYakumanDayAction","redeemPointCouponAction"],
   "business-days": ["updateBusinessDayTimesAction", "openBusinessDayAction", "closeBusinessDayAction", "updateFreeGamePriceAction"],
   "customers/[id]/link": ["issuePairingAction", "confirmStaffPairingAction", "cancelPairingAction"],
   "customers/[id]/points": ["adjustPointsAction", "reversePointsAction", "saveLegacyPointsAction"],
