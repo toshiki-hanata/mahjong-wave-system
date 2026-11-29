@@ -1,0 +1,13 @@
+import { beforeEach,afterEach,describe,it,expect,vi } from "vitest";
+import { NextRequest } from "next/server";
+const m=vi.hoisted(()=>({staff:vi.fn(),quota:vi.fn(),read:vi.fn()}));
+vi.mock("@/lib/auth/current-staff",()=>({getCurrentStaff:m.staff}));vi.mock("@/lib/auth/staff-action-quota",()=>({reserveStaffAction:m.quota}));vi.mock("@/lib/prisma",()=>({prisma:{}}));vi.mock("./service",()=>({schedulesEnabled:()=>process.env.STAFF_SCHEDULES_ENABLED==="true",readSchedules:m.read}));
+import { GET } from "@/app/api/admin/schedules/template/route";
+const req=(headers:Record<string,string>={})=>new NextRequest("https://trial.example.com/api/admin/schedules/template",{headers});
+beforeEach(()=>{vi.stubEnv("STAFF_SCHEDULES_ENABLED","true");vi.stubEnv("APP_ORIGIN","https://trial.example.com");vi.resetAllMocks();});afterEach(()=>vi.unstubAllEnvs());
+describe("private schedule template gateway",()=>{
+ it("rejects disabled and cross-site requests before authentication",async()=>{vi.stubEnv("STAFF_SCHEDULES_ENABLED","false");expect((await GET(req())).status).toBe(404);vi.stubEnv("STAFF_SCHEDULES_ENABLED","true");expect((await GET(req({origin:"https://attacker.invalid"}))).status).toBe(403);expect((await GET(req({"sec-fetch-site":"cross-site"}))).status).toBe(403);expect(m.staff).not.toHaveBeenCalled();});
+ it("rejects guests, ordinary staff and quota exhaustion",async()=>{m.staff.mockResolvedValue(null);expect((await GET(req())).status).toBe(401);m.staff.mockResolvedValue({role:"STAFF"});expect((await GET(req())).status).toBe(403);m.staff.mockResolvedValue({role:"OWNER"});m.quota.mockResolvedValue(false);expect((await GET(req())).status).toBe(429);expect(m.read).not.toHaveBeenCalled();});
+ it.each(["OWNER","MANAGER"])("allows %s using only authenticated scope and prevents formula execution",async role=>{m.staff.mockResolvedValue({id:"trusted",storeId:"trusted-store",sessionVersion:4,role,storeTimezone:"Asia/Tokyo"});m.quota.mockResolvedValue(true);m.read.mockResolvedValue({staff:[{id:"staff-a",name:"=1+1"}]});const r=await GET(req());expect(r.status).toBe(200);expect(m.read).toHaveBeenCalledWith({}, {storeId:"trusted-store",staffId:"trusted",sessionVersion:4},expect.any(String));expect(r.headers.get("cache-control")).toContain("no-store");expect(r.headers.get("content-disposition")).toContain("attachment");const text=await r.text();expect(text).toContain("'=1+1");expect(text).not.toContain("時給");});
+ it("withholds private exception contents",async()=>{m.staff.mockRejectedValue(Error("private token"));const r=await GET(req());expect(r.status).toBe(503);expect(await r.text()).not.toContain("token");});
+});

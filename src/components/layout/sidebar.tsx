@@ -15,7 +15,7 @@ const navigation: Array<{ label: string; icon: string; href: string; count?: str
   { label: "会計", icon: "￥", href: "#accounting", unavailable: true },
 ];
 
-export function Sidebar({ storeName, staffName, role, canManageStaff, canViewReports }: { storeName: string; staffName: string; role: string; canManageStaff: boolean; canViewReports: boolean }) {
+export function Sidebar({ storeName, staffName, role, canManageStaff, canViewReports, canManageSchedules=false }: { storeName: string; staffName: string; role: string; canManageStaff: boolean; canViewReports: boolean; canManageSchedules?: boolean }) {
   const [open, setOpen] = useState(false);
   const pathname = usePathname();
   const toggleRef = useRef<HTMLButtonElement>(null);
@@ -73,6 +73,7 @@ export function Sidebar({ storeName, staffName, role, canManageStaff, canViewRep
           const active = item.href.startsWith("/admin") && (item.href === "/admin" ? pathname === "/admin" : pathname.startsWith(item.href));
           return <a key={item.label} className={`nav-item${active ? " active" : ""}`} href={item.href} onClick={() => setOpen(false)}><span className="nav-icon">{item.icon}</span>{item.label}{item.count && <span className="nav-count">{item.count}</span>}</a>;
         })}
+        {canManageSchedules && <Link prefetch={false} className={"nav-item"+(pathname.startsWith("/admin/schedules")?" active":"")} href="/admin/schedules" onClick={()=>setOpen(false)}><span className="nav-icon">◷</span>シフト作成・CSV取込</Link>}
         <p className="nav-label nav-label-spaced">ANALYTICS</p>
         {canViewReports && <Link prefetch={false} className={`nav-item${pathname.startsWith("/admin/reports") ? " active" : ""}`} href="/admin/reports" onClick={() => setOpen(false)}><span className="nav-icon">▤</span>日報・勤務・経費</Link>}
         {canManageRules && <a className={`nav-item${pathname.startsWith("/admin/store-rules") ? " active" : ""}`} href="/admin/store-rules" onClick={() => setOpen(false)}><span className="nav-icon">⚙</span>半荘ルール</a>}

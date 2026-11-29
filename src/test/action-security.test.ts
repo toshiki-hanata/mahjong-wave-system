@@ -34,7 +34,9 @@ import { createGameAction, correctGameAction, createStoreRuleAction } from "@/ap
 import { quickReceptionAction, checkInVisitAction, checkOutVisitAction } from "@/app/admin/(protected)/visits/actions";
 import { checkInStaffParticipantAction } from "@/app/admin/(protected)/staff-games/actions";
 
+import { saveScheduleAction, cancelScheduleAction, previewScheduleCsvAction, importScheduleCsvAction } from "@/app/admin/(protected)/schedules/actions";
 const allActions = [
+  ["schedule save",saveScheduleAction],["schedule cancel",cancelScheduleAction],["schedule CSV preview",previewScheduleCsvAction],["schedule CSV import",importScheduleCsvAction],
   ["staff participation", checkInStaffParticipantAction],
   ["open business", openBusinessDayAction], ["close business", closeBusinessDayAction],
   ["edit business times", updateBusinessDayTimesAction], ["change price", updateFreeGamePriceAction],
@@ -44,6 +46,7 @@ const allActions = [
   ["register and check in", quickReceptionAction], ["check in", checkInVisitAction], ["check out", checkOutVisitAction],
 ] as const;
 const privilegedActions = [
+  ["schedule save",saveScheduleAction],["schedule cancel",cancelScheduleAction],["schedule CSV preview",previewScheduleCsvAction],["schedule CSV import",importScheduleCsvAction],
   ["edit business times", updateBusinessDayTimesAction], ["change price", updateFreeGamePriceAction],
   ["create table", createTableAction], ["edit table", updateTableAction], ["deactivate table", deactivateTableAction],
   ["correct game", correctGameAction], ["edit rules", createStoreRuleAction],

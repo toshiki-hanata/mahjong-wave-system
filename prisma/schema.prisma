@@ -92,6 +92,8 @@ enum CampaignProgressStatus {
 }
 
 model Store {
+  staffSchedules StaffSchedule[]
+  staffScheduleRequests StaffScheduleRequest[]
   checkoutPointReceipts CheckoutPointReceipt[]
   pointYakumanDays PointYakumanDay[]
   pointCouponGoals PointCouponGoal[]
@@ -146,6 +148,8 @@ model Store {
 }
 
 model Staff {
+  staffSchedules StaffSchedule[]
+  staffScheduleRequests StaffScheduleRequest[]
   checkoutPointReceipts CheckoutPointReceipt[]
   pointYakumanDays PointYakumanDay[]
   redeemedPointCoupons PointCoupon[] @relation("PointCouponRedeemer")
@@ -926,6 +930,7 @@ model DailyReportWorker {
   @@index([storeId, isActive, name])
 }
 model DailyReportShift {
+  sourceSchedule StaffSchedule?
   id String @id @default(cuid())
   storeId String
   businessDayId String
@@ -1175,5 +1180,40 @@ model PointOperation {
   createdAt DateTime @default(now()) @db.Timestamptz(3)
   store Store @relation(fields:[storeId],references:[id],onDelete:Restrict)
   actor Staff @relation(fields:[storeId,actorStaffId],references:[storeId,id],onDelete:Restrict)
+  @@unique([storeId,requestKey])
+}
+
+model StaffSchedule {
+  id String @id @default(cuid())
+  storeId String
+  staffId String
+  businessDate String @db.VarChar(10)
+  startedAt DateTime @db.Timestamptz(3)
+  endedAt DateTime @db.Timestamptz(3)
+  autoJoin Boolean @default(true)
+  cancelledAt DateTime? @db.Timestamptz(3)
+  importedShiftId String?
+  revision Int @default(1)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  store Store @relation(fields:[storeId],references:[id],onDelete:Restrict)
+  staff Staff @relation(fields:[storeId,staffId],references:[storeId,id],onDelete:Restrict)
+  importedShift DailyReportShift? @relation(fields:[storeId,importedShiftId],references:[storeId,id],onDelete:Restrict)
+  @@unique([storeId,id])
+  @@unique([storeId,importedShiftId])
+  @@index([storeId,businessDate,startedAt])
+  @@index([storeId,staffId,startedAt])
+}
+model StaffScheduleRequest {
+  id String @id @default(cuid())
+  storeId String
+  staffId String
+  requestKey String @db.VarChar(36)
+  operation String @db.VarChar(24)
+  inputHash String @db.VarChar(64)
+  entityIds Json
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  store Store @relation(fields:[storeId],references:[id],onDelete:Restrict)
+  staff Staff @relation(fields:[storeId,staffId],references:[storeId,id],onDelete:Restrict)
   @@unique([storeId,requestKey])
 }

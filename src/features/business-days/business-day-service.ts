@@ -61,8 +61,12 @@ export async function openBusinessDay(database: Database, requestKey: string, co
       freeGamePriceYen: store.freeGamePriceYen, openedAt, openedByStaffId: context.staffId,
     } });
     await recordAuditLog({ storeId: context.storeId, actorStaffId: context.staffId, action: "BUSINESS_DAY_OPEN", entityType: "BusinessDay", entityId: day.id, metadata: { label: day.label, freeGamePriceYen: day.freeGamePriceYen } }, tx);
+    if (process.env.STAFF_SCHEDULES_ENABLED === "true") {
+      const { addScheduledStaffWaiting } = await import("@/features/staff-schedules/auto-waiting");
+      await addScheduledStaffWaiting(tx, day, context);
+    }
     return { day, replayed: false };
-  });
+  }, { maxWait: 10000, timeout: 30000 });
 }
 
 export async function closeBusinessDay(database: Database, businessDayId: string, context: Context) {

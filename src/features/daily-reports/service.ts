@@ -49,6 +49,10 @@ export async function saveReportShift(db: Pick<PrismaClient,"$transaction">, raw
   const input = shiftInputSchema.parse(raw);
   return mutate(db, actor, "SHIFT_SAVE", input, input.requestKey, async tx => {
     const day = await requireReportDay(tx,actor,input.businessDayId), worker = await tx.dailyReportWorker.findFirst({where:{id:input.workerId,storeId:actor.storeId}}); if(!worker) throw new ReportError("従業員を確認してください。");
+    const source = input.sourceSchedule;
+    if(source && (process.env.STAFF_SCHEDULES_ENABLED!=="true" || input.id))throw new ReportError("予定からの読込は新しい勤務の記録だけに利用できます。");
+    const plan=source?await tx.staffSchedule.findFirst({where:{id:source.id,storeId:actor.storeId,businessDate:day.label,cancelledAt:null,staff:{isActive:true}}}):null;
+    if(source&&(!plan||plan.revision!==source.expectedRevision||plan.importedShiftId))throw new ReportError("予定が変更済み、または読込済みです。最新の予定を確認してください。");
     const old = input.id ? await tx.dailyReportShift.findFirst({where:{id:input.id,storeId:actor.storeId,businessDayId:day.id}}) : null;
     if(input.id && (!old || old.voidedAt || old.revision!==input.expectedRevision || old.workerId!==input.workerId)) throw new ReportError("勤務記録が更新されています。画面を更新してください。");
     if(!old && !worker.isActive) throw new ReportError("無効な従業員の新規勤務は記録できません。");
@@ -58,7 +62,8 @@ export async function saveReportShift(db: Pick<PrismaClient,"$transaction">, raw
     if(!old && await tx.dailyReportShift.count({where:{storeId:actor.storeId,businessDayId:day.id}})>=500)throw new ReportError("勤務記録の上限です。");
     const data={startedAt,endedAt,breaks,statutoryHoliday:input.statutoryHoliday};
     const row=old?await tx.dailyReportShift.update({where:{id:old.id},data:{...data,...(input.refreshPayRule?{ruleSnapshot:payRuleSchema.parse(worker)}:{}),revision:{increment:1}}}):await tx.dailyReportShift.create({data:{...data,storeId:actor.storeId,businessDayId:day.id,workerId:worker.id,workerName:worker.name,ruleSnapshot:payRuleSchema.parse(worker)}});
-    return{id:row.id,before:old?{start:old.startedAt.toISOString(),end:old.endedAt?.toISOString()??null,breaks:old.breaks,ruleSnapshot:old.ruleSnapshot}:null,after:{start:startedAt.toISOString(),end:endedAt?.toISOString()??null,breaks,statutoryHoliday:input.statutoryHoliday,ruleSnapshot:row.ruleSnapshot,reason:input.reason}};
+    if(plan)await tx.staffSchedule.update({where:{id:plan.id},data:{importedShiftId:row.id,revision:{increment:1}}});
+    return{id:row.id,before:old?{start:old.startedAt.toISOString(),end:old.endedAt?.toISOString()??null,breaks:old.breaks,ruleSnapshot:old.ruleSnapshot}:null,after:{start:startedAt.toISOString(),end:endedAt?.toISOString()??null,breaks,statutoryHoliday:input.statutoryHoliday,ruleSnapshot:row.ruleSnapshot,sourceScheduleId:plan?.id??null,reason:input.reason}};
   });
 }
 async function ensureOutBalance(tx:Prisma.TransactionClient,actor:ReportActor,dayId:string,workerId:string,addition:{kind:string;amountYen:number},excludeId?:string){
