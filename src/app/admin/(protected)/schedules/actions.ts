@@ -1,4 +1,5 @@
 "use server";
+import { randomUUID } from "node:crypto";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requireRole } from "@/lib/auth/current-staff";
@@ -12,12 +13,12 @@ function fail(error:unknown):ScheduleState{if(error instanceof ScheduleError)ret
 export async function saveScheduleAction(_state:ScheduleState,f:FormData):Promise<ScheduleState>{
  const actor=await requireRole(["OWNER","MANAGER"]);if(!schedulesEnabled()||!prisma)return{message:"シフトは準備中です。"};await requireStaffActionPermit(actor);
  let month:string;try{const date=String(f.get("businessDate")??"");await saveSchedule(prisma,{id:String(f.get("id")??"")||undefined,expectedRevision:Number(f.get("revision")),staffId:f.get("staffId"),staffName:"",businessDate:date,startedAtLocal:f.get("startedAtLocal"),endedAtLocal:f.get("endedAtLocal"),autoJoin:f.get("autoJoin")==="on",requestKey:f.get("requestKey"),reason:f.get("reason")},{storeId:actor.storeId,staffId:actor.id,sessionVersion:actor.sessionVersion});month=date.slice(0,7);}catch(e){return fail(e);}
- revalidatePath("/admin/schedules");redirect("/admin/schedules?month="+encodeURIComponent(month)+"&notice=saved");
+ revalidatePath("/admin/schedules");redirect("/admin/schedules?month="+encodeURIComponent(month)+"&notice=saved&changed="+randomUUID());
 }
 export async function cancelScheduleAction(_state:ScheduleState,f:FormData):Promise<ScheduleState>{
  const actor=await requireRole(["OWNER","MANAGER"]);if(!schedulesEnabled()||!prisma)return{message:"シフトは準備中です。"};await requireStaffActionPermit(actor);
  try{await cancelSchedule(prisma,{id:f.get("id"),expectedRevision:Number(f.get("revision")),requestKey:f.get("requestKey"),reason:f.get("reason")},{storeId:actor.storeId,staffId:actor.id,sessionVersion:actor.sessionVersion});}catch(e){return fail(e);}
- revalidatePath("/admin/schedules");redirect("/admin/schedules?notice=cancelled");
+ revalidatePath("/admin/schedules");redirect("/admin/schedules?notice=cancelled&changed="+randomUUID());
 }
 export async function previewScheduleCsvAction(_state:ScheduleState,f:FormData):Promise<ScheduleState>{
  const actor=await requireRole(["OWNER","MANAGER"]);if(!schedulesEnabled()||!prisma)return{message:"シフトは準備中です。"};await requireStaffActionPermit(actor);
@@ -31,5 +32,5 @@ export async function importScheduleCsvAction(_state:ScheduleState,f:FormData):P
  const actor=await requireRole(["OWNER","MANAGER"]);if(!schedulesEnabled()||!prisma)return{message:"シフトは準備中です。"};await requireStaffActionPermit(actor);
  if(f.get("confirmed")!=="on")return{message:"プレビューを確認してチェックを付けてください。"};
  try{const token=f.get("token");if(typeof token!=="string"||token.length>750000)throw new ScheduleError();await importScheduleRows(prisma,token,{storeId:actor.storeId,staffId:actor.id,sessionVersion:actor.sessionVersion});}catch(e){return fail(e);}
- revalidatePath("/admin/schedules");redirect("/admin/schedules?notice=imported");
+ revalidatePath("/admin/schedules");redirect("/admin/schedules?notice=imported&changed="+randomUUID());
 }
