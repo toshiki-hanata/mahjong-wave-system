@@ -241,7 +241,7 @@ export async function checkOutVisit(
       metadata: { customerId: current.customerId, fromStatus: VisitStatus.WAITING, toStatus: VisitStatus.CHECKED_OUT, checkedOutAt: checkedOutAt.toISOString() },
     }, tx);
     return true;
-  });
+  }, { maxWait: 10000, timeout: 30000 });
 }
 
 /** Reserved for Sprint 3 table seating; no UI or Server Action exposes this in Sprint 2.5. */

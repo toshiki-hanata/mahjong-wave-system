@@ -30,6 +30,15 @@ async function balance(f:Fixture){return(await db.pointLedgerEntry.aggregate({wh
 describe.skipIf(!enabled)("checkout awards on isolated synthetic stores",()=>{
  beforeAll(async()=>{await assertConfiguredDatabaseTest(db);if(process.env.QR_TEST_BRANCH_ID!=="br-sparkling-resonance-birm52b9"||process.env.CHECKOUT_POINTS_ENABLED!=="true")throw Error("Isolated points test required");},30000);
  afterAll(async()=>{if(stores.length){await db.staff.updateMany({where:{storeId:{in:stores}},data:{isActive:false,sessionVersion:{increment:1}}});await db.store.updateMany({where:{id:{in:stores}},data:{isActive:false}});}await db.$disconnect();},30000);
+ it("keeps the daily consecutive bonus at one point on the third day",async()=>{
+  const f=await fixture(true);await checkOutVisit(db,f.visits[0].id,f.actor);
+  const first=await db.checkoutPointReceipt.findUniqueOrThrow({where:{storeId_visitId:{storeId:f.store.id,visitId:f.visits[0].id}}});expect(first.breakdown).toEqual({visit:1,streak:1,fiveGames:0,tops:0,yakuman:0});
+  await db.visit.updateMany({where:{storeId:f.store.id,businessDayId:f.day.id,status:"WAITING"},data:{status:"CHECKED_OUT",checkedOutAt:new Date("2026-11-20T08:00:00Z")}});
+  await db.businessDay.update({where:{id:f.day.id},data:{closedAt:new Date("2026-11-20T08:00:00Z"),closedByStaffId:f.owner.id}});
+  const third=await db.businessDay.create({data:{storeId:f.store.id,requestKey:randomUUID(),label:"2026-11-21",timezone:"Asia/Tokyo",openedAt:new Date("2026-11-21T00:00:00Z"),openedByStaffId:f.owner.id,freeGamePriceYen:2500}});
+  const visit=await db.visit.create({data:{storeId:f.store.id,customerId:f.customers[0].id,businessDayId:third.id}});await checkOutVisit(db,visit.id,f.actor);
+  const receipt=await db.checkoutPointReceipt.findUniqueOrThrow({where:{storeId_visitId:{storeId:f.store.id,visitId:visit.id}}});expect(receipt.breakdown).toEqual({visit:1,streak:1,fiveGames:0,tops:0,yakuman:0});expect(receipt.earnedPoints).toBe(2);expect(await balance(f)).toBe(4);
+ },90000);
  it("awards all conditions only at checkout, issues once and never consumes points",async()=>{
   const f=await fixture(true);await addGames(f,10,3);const input=goal(10),id=await saveCouponGoal(db,input,f.ownerActor);expect(await saveCouponGoal(db,input,f.ownerActor)).toBe(id);
   await saveYakumanDay(db,{customerId:f.customers[0].id,businessDayId:f.day.id,requestKey:randomUUID(),expectedRevision:0,count:2,confirmed:true,reason:"架空の役満確認"},f.actor);

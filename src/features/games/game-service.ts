@@ -156,5 +156,5 @@ export async function correctGame(database: Database, input: { gameId: string; i
     await recordAuditLog({ storeId: context.storeId, actorStaffId: context.staffId, action: "GAME_RESULT_VOID", entityType: "Game", entityId: original.id, metadata: { replacementGameId: game.id, reason: input.reason } }, tx);
     await recordAuditLog({ storeId: context.storeId, actorStaffId: context.staffId, action: "GAME_RESULT_CORRECT", entityType: "Game", entityId: game.id, metadata: { originalGameId: original.id, sequenceNumber: game.sequenceNumber, reason: input.reason } }, tx);
     return game;
-  });
+  }, { maxWait: 10_000, timeout: 30_000 });
 }
