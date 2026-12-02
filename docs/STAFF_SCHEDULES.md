@@ -58,3 +58,5 @@ Preview dpl_2m5bfffG3MG9LJNbJFKJWBBjeSoo を https://mahjong-wave-trial.vercel.a
 停止時は同じ新しいソースでSTAFF_SCHEDULES_ENABLED=falseとしたPreviewへ切替え、予定/実績/ポイントを削除しない。CHECKOUTを知らない古いアプリ版へ戻さない。
 
 12/2の再auditは本番依存0・開発依存2（cross-spawn/minimatch）。本番経路と区別し、別の最小依存更新タスクで対応する。
+
+12/2追記：公開業務コードを同一に保ち、開発依存2件だけを修正した065c0b8のPreviewへ更新。公開入口59項目と既存STAFF/OWNERの読み取り受入成功。全依存/本番依存の既知脆弱性0。[修正記録](SECURITY_DEPENDENCIES_20261202.md)。
