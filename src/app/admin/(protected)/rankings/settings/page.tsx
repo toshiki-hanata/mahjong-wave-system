@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { Role } from "@prisma/client";
 import { getRankingSettings } from "@/features/rankings/ranking-settings";
+import { hasRankingParticipants } from "@/features/rankings/ranking-queries";
+import { notFound } from "next/navigation";
 import { requireRole } from "@/lib/auth/current-staff";
 import { prisma } from "@/lib/prisma";
 import { updateRankingSettingsAction } from "../actions";
@@ -9,6 +11,7 @@ export const dynamic = "force-dynamic";
 
 export default async function RankingSettingsPage({ searchParams }: { searchParams: Promise<{ saved?: string; error?: string }> }) {
   const [staff, params] = await Promise.all([requireRole([Role.OWNER, Role.MANAGER]), searchParams]);
+  if (!await hasRankingParticipants(prisma, staff.storeId)) notFound();
   const settings = await getRankingSettings(prisma, staff.storeId);
   return <div className="page-content rankings-page">
     <header className="rankings-heading"><div><p className="eyebrow">RANKING SETTINGS</p><h1>ランキング規定打数</h1><p className="welcome-subtitle">規定打数未満でも成績は表示し、ランキング順位のみ対象外にします。</p></div><Link className="button button-secondary" href="/admin/rankings">ランキングへ戻る</Link></header>

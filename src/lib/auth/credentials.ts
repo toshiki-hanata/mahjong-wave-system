@@ -9,6 +9,7 @@ export type CredentialStaff = {
   passwordHash: string;
   role: Role;
   isActive: boolean;
+  loginEnabled: boolean;
   sessionVersion: number;
   store: { isActive: boolean };
 };
@@ -27,6 +28,6 @@ export async function authenticateStaff(
     getDummyPasswordHash(),
   ]);
   const passwordMatches = await verifyPassword(password, staff?.passwordHash ?? dummyHash);
-  if (!staff || !passwordMatches || !staff.isActive || !staff.store.isActive) return null;
+  if (!staff || !passwordMatches || !staff.isActive || !staff.loginEnabled || !staff.store.isActive) return null;
   return staff;
 }

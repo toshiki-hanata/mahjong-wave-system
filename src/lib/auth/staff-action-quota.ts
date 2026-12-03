@@ -12,7 +12,7 @@ export async function reserveStaffAction(database: Pick<PrismaClient, "$transact
   if (!Number.isInteger(maximum) || maximum < 1 || maximum > STAFF_ACTION_POLICY.maximum) throw new Error("Invalid action policy");
   return database.$transaction(async (tx) => {
     await lockBusinessStore(tx, actor.storeId);
-    const staff = await tx.staff.findFirst({ where: { id: actor.id, storeId: actor.storeId, isActive: true }, select: { role: true, sessionVersion: true } });
+    const staff = await tx.staff.findFirst({ where: { id: actor.id, storeId: actor.storeId, isActive: true, loginEnabled: true }, select: { role: true, sessionVersion: true } });
     if (!staff || staff.role !== actor.role || staff.sessionVersion !== actor.sessionVersion) throw new StaffActionIdentityError();
     const rows = await tx.$queryRaw<Array<{ now: Date }>>`SELECT CURRENT_TIMESTAMP AS now`;
     if (!rows[0]?.now) throw new Error("Action clock unavailable");

@@ -47,6 +47,7 @@ describe.skipIf(!enabled)("Staff participation rollback-only integration", () =>
       const { day } = await openBusinessDay(service, randomUUID(), context);
       const customers = [];
       for (const name of ["同じ名前", "検証客2", "検証客3"]) customers.push(await registerAndCheckIn(service, { internalName: name, requestId: randomUUID(), confirmDifferentPerson: false }, context));
+      for (const [index, customer] of customers.entries()) await tx.publicProfile.create({ data: { customerId: customer.id, publicId: `staff-normal-${randomUUID()}`, nickname: `公開同意済み検証客${index + 1}`, rankingOptIn: true, profileVisible: true } });
       const request = { participantStaffId: first.id, requestKey: randomUUID() };
       const checkedIn = await checkInStaffParticipant(service, request, context);
       expect((await checkInStaffParticipant(service, request, context)).replayed).toBe(true);

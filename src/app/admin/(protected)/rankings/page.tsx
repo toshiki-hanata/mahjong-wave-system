@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { getStoreRankingData, RANKING_METRIC_LABELS } from "@/features/rankings/ranking-queries";
+import { getStoreRankingData, hasRankingParticipants, RANKING_METRIC_LABELS } from "@/features/rankings/ranking-queries";
+import { notFound } from "next/navigation";
 import { currentPeriodValue, getPreviousPeriodValue, type RankingPeriodKind } from "@/features/rankings/ranking-period";
 import type { RankingMetricKey } from "@/features/rankings/ranking-metrics";
 import { prisma } from "@/lib/prisma";
@@ -18,6 +19,7 @@ function scoreLabel(stats: { scoreTotal: string | null }) { return stats.scoreTo
 
 export default async function RankingsPage({ searchParams }: { searchParams: Promise<{ period?: string; value?: string; metric?: string }> }) {
   const [staff, params] = await Promise.all([requireStaff(), searchParams]);
+  if (!await hasRankingParticipants(prisma, staff.storeId)) notFound();
   const period = selected(params.period, periods, "month");
   const metric = selected(params.metric, metrics, "scoreTotal");
   const validValue = period === "month"

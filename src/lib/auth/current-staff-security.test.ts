@@ -7,7 +7,7 @@ vi.mock("@/lib/security/security-log", () => ({ logSecurityEvent: vi.fn() }));
 import { getCurrentStaff, requireRole } from "./current-staff";
 
 const cookie = () => ({ staffId: "fixture-staff", storeId: "fixture-store", role: "STAFF", sessionVersion: 7, issuedAt: Date.now() - 1000, lastActiveAt: Date.now() - 1000 });
-const row = () => ({ id: "fixture-staff", storeId: "fixture-store", name: "架空スタッフ", role: "STAFF", isActive: true, sessionVersion: 7, store: { name: "架空店舗", timezone: "Asia/Tokyo", isActive: true } });
+const row = () => ({ id: "fixture-staff", storeId: "fixture-store", name: "架空スタッフ", role: "STAFF", isActive: true, loginEnabled: true, sessionVersion: 7, store: { name: "架空店舗", timezone: "Asia/Tokyo", isActive: true } });
 beforeEach(() => { vi.clearAllMocks(); mock.read.mockResolvedValue(cookie()); mock.find.mockResolvedValue(row()); });
 describe("DB-backed staff session verification", () => {
   it.each(["OWNER", "MANAGER"])("rejects %s without MFA and accepts only the current enrolled proof", async role => {
@@ -35,6 +35,7 @@ describe("DB-backed staff session verification", () => {
   it.each([
     () => null,
     () => ({ ...row(), isActive: false }),
+    () => ({ ...row(), loginEnabled: false }),
     () => ({ ...row(), store: { ...row().store, isActive: false } }),
     () => ({ ...row(), role: "OWNER" }),
     () => ({ ...row(), sessionVersion: 8 }),

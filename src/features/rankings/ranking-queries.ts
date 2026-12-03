@@ -1,4 +1,3 @@
-import { customerRankingParticipantFilter } from "@/features/staff-participation/participant-policy";
 import "server-only";
 
 import { GameStatus, type PrismaClient } from "@prisma/client";
@@ -8,11 +7,20 @@ import { getRankingSettings } from "./ranking-settings";
 
 type ReadDatabase = Pick<PrismaClient, "customer" | "gamePlayerResult" | "rankingSettings">;
 
-export function buildEffectiveResultWhere(storeId: string, customerId?: string, bounds?: { start: Date; end: Date } | null, activeCustomersOnly = false) {
+function rankingParticipantWhere(storeId: string) {
+  return { storeId, isActive: true, participantStaffId: null, publicProfile: { is: { rankingOptIn: true } } };
+}
+
+export async function hasRankingParticipants(database: Pick<PrismaClient, "customer"> | null, storeId: string): Promise<boolean> {
+  if (!database) return false;
+  return Boolean(await database.customer.findFirst({ where: rankingParticipantWhere(storeId), select: { id: true } }));
+}
+
+export function buildEffectiveResultWhere(storeId: string, customerId?: string, bounds?: { start: Date; end: Date } | null, rankingParticipantsOnly = false) {
   return {
     storeId,
     ...(customerId ? { customerId } : {}),
-    ...(activeCustomersOnly ? { customer: { is: { storeId, isActive: true, ...customerRankingParticipantFilter() } } } : {}),
+    ...(rankingParticipantsOnly ? { customer: { is: rankingParticipantWhere(storeId) } } : {}),
     game: {
       is: {
         storeId,
@@ -53,8 +61,8 @@ export async function getStoreRankingData(
   const minimumGames = minimumFor(periodKind, settings);
   const [customers, resultRows] = await Promise.all([
     database.customer.findMany({
-      where: { storeId, isActive: true, ...customerRankingParticipantFilter() },
-      select: { id: true, internalName: true, isActive: true },
+      where: rankingParticipantWhere(storeId),
+      select: { id: true, internalName: true, isActive: true, participantStaffId: true, publicProfile: { select: { rankingOptIn: true } } },
       orderBy: [{ internalName: "asc" }, { id: "asc" }],
     }),
     database.gamePlayerResult.findMany({
@@ -65,8 +73,10 @@ export async function getStoreRankingData(
       },
     }),
   ]);
-  const results = resultRows.map(toPerformanceResult);
-  const rows = buildRankingRows(customers, results, minimumGames, metric);
+  const participants = customers.filter((customer) => customer.isActive && customer.participantStaffId === null && customer.publicProfile?.rankingOptIn === true);
+  const participantIds = new Set(participants.map((customer) => customer.id));
+  const results = resultRows.filter((result) => participantIds.has(result.customerId)).map(toPerformanceResult);
+  const rows = buildRankingRows(participants, results, minimumGames, metric);
   return { bounds, settings, minimumGames, rows };
 }
 

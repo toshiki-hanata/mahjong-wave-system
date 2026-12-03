@@ -4,7 +4,7 @@ import { Role } from "@prisma/client";
 import { CustomerForm } from "@/features/customers/customer-form";
 import { DeactivateCustomerForm } from "@/features/customers/deactivate-customer-form";
 import { getCustomerDetails } from "@/features/customers/customer-search";
-import { getCustomerPerformance } from "@/features/rankings/ranking-queries";
+import { getCustomerPerformance, hasRankingParticipants } from "@/features/rankings/ranking-queries";
 import { finalPointsLabel, gameScoreLabel } from "@/features/games/game-result-format";
 import { updateCustomerAction } from "../actions";
 import { requireStaff } from "@/lib/auth/current-staff";
@@ -38,7 +38,10 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
   ]);
   if (!customer) notFound();
   const timezone = store?.timezone ?? staff.storeTimezone;
-  const performance = await getCustomerPerformance(prisma, staff.storeId, id, timezone);
+  const [performance, showRankings] = await Promise.all([
+    getCustomerPerformance(prisma, staff.storeId, id, timezone),
+    hasRankingParticipants(prisma, staff.storeId),
+  ]);
   if (!performance) notFound();
   const editAction = updateCustomerAction.bind(null, customer.id);
 
@@ -53,7 +56,7 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
     <p><Link className="button button-secondary" href={`/admin/customers/${encodeURIComponent(customer.id)}/points`}>特典ポイントの残高・履歴へ</Link></p>
     {customer.isActive && <p><Link className="button button-secondary" href={`/admin/customers/${encodeURIComponent(customer.id)}/link`}>この会員のスマホ連携へ</Link></p>}
     <section className="panel customer-info-panel"><h2>公開プロフィール設定</h2>{customer.publicProfile ? <dl className="customer-info-grid"><div><dt>公開ニックネーム</dt><dd>{customer.publicProfile.nickname}</dd></div><div><dt>ランキング参加</dt><dd>{customer.publicProfile.rankingOptIn ? "参加中" : "不参加"}</dd></div><div><dt>プロフィール表示</dt><dd>{customer.publicProfile.profileVisible ? "公開" : "非公開"}</dd></div></dl> : <p className="customer-empty-inline">公開プロフィールは登録されていません。</p>}</section>
-    <div className="performance-section-heading"><div><p className="eyebrow">PERSONAL PERFORMANCE</p><h2>個人成績</h2></div><Link className="text-link" href={`/admin/rankings?period=all&metric=scoreTotal`}>通算ランキングを見る →</Link></div>
+    <div className="performance-section-heading"><div><p className="eyebrow">PERSONAL PERFORMANCE</p><h2>個人成績</h2></div>{showRankings && <Link className="text-link" href={`/admin/rankings?period=all&metric=scoreTotal`}>通算ランキングを見る →</Link>}</div>
     <PerformanceSection title="通算成績" stats={performance.allTime} />
     <PerformanceSection title={`${performance.monthLabel}の成績`} stats={performance.month} />
     <section className="panel customer-info-panel performance-panel"><h2>最近の対局</h2>{performance.recentGames.length ? <div className="customer-recent-games"><table><thead><tr><th>日時</th><th>卓</th><th>半荘</th><th>順位</th><th>最終持ち点</th><th>score</th></tr></thead><tbody>{performance.recentGames.map((game) => <tr key={game.id}><td>{new Intl.DateTimeFormat("ja-JP", { dateStyle: "short", timeStyle: "short", timeZone: timezone }).format(game.effectiveAt)}</td><td>{game.tableName}</td><td>{game.sequenceNumber}</td><td>{game.rank}位</td><td>{finalPointsLabel(game.finalPoints)}</td><td>{gameScoreLabel(game.scoreScaled, game.scorePrecision)}</td></tr>)}</tbody></table></div> : <p className="customer-empty-inline">有効な対局記録はありません。</p>}</section>

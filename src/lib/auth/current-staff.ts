@@ -48,12 +48,13 @@ export async function getCurrentStaff(): Promise<CurrentStaff | null> {
       name: true,
       role: true,
       isActive: true,
+      loginEnabled: true,
       sessionVersion: true,
       store: { select: { isActive: true, name: true, timezone: true } },
     },
   });
 
-  if (!staff || !staff.isActive || !staff.store.isActive || staff.role !== parsed.data.role || !isSessionVersionCurrent(parsed.data.sessionVersion, staff.sessionVersion)) return null;
+  if (!staff || !staff.isActive || !staff.loginEnabled || !staff.store.isActive || staff.role !== parsed.data.role || !isSessionVersionCurrent(parsed.data.sessionVersion, staff.sessionVersion)) return null;
   if (requiresStaffMfa(staff.role)) {
     const profile = await prisma.staffMfa.findFirst({ where: { staffId: staff.id, storeId: staff.storeId }, select: { enabledAt: true, secretCiphertext: true, version: true } });
     if (!hasMfaProof(parsed.data, profile)) { logSecurityEvent("SESSION_REJECTED"); return null; }

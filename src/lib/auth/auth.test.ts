@@ -23,7 +23,7 @@ describe("staff authentication primitives", () => {
   it("authenticates an active staff account and rejects a disabled staff account", async () => {
     const activeStaff: CredentialStaff = {
       id: "staff-1", storeId: "store-1", name: "Test Staff", loginId: "staff",
-      passwordHash: storedHash, role: Role.STAFF, isActive: true, sessionVersion: 0, store: { isActive: true },
+      passwordHash: storedHash, role: Role.STAFF, isActive: true, loginEnabled: true, sessionVersion: 0, store: { isActive: true },
     };
     const repository = { findByLoginId: async () => activeStaff };
     await expect(authenticateStaff("staff", "correct-horse-battery", repository)).resolves.toEqual(activeStaff);
@@ -39,10 +39,13 @@ describe("staff authentication primitives", () => {
   it.each([Role.STAFF, Role.MANAGER, Role.OWNER])("uses the same credential path for %s", async (role) => {
     const account: CredentialStaff = {
       id: `staff-${role}`, storeId: "store-1", name: "Role Test", loginId: role.toLowerCase(),
-      passwordHash: storedHash, role, isActive: true, sessionVersion: 0, store: { isActive: true },
+      passwordHash: storedHash, role, isActive: true, loginEnabled: true, sessionVersion: 0, store: { isActive: true },
     };
     await expect(authenticateStaff(account.loginId, "correct-horse-battery", { findByLoginId: async () => account })).resolves.toMatchObject({ role });
     await expect(authenticateStaff(account.loginId, "wrong", { findByLoginId: async () => account })).resolves.toBeNull();
+    await expect(authenticateStaff(account.loginId, "correct-horse-battery", {
+      findByLoginId: async () => ({ ...account, loginEnabled: false }),
+    })).resolves.toBeNull();
   });
 
   it("enforces the OWNER > MANAGER > STAFF role order", () => {

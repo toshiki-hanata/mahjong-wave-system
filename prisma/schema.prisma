@@ -92,6 +92,8 @@ enum CampaignProgressStatus {
 }
 
 model Store {
+  staffCustomerLinks StaffCustomerLink[]
+  staffSetupRequests StaffSetupRequest[]
   staffSchedules StaffSchedule[]
   staffScheduleRequests StaffScheduleRequest[]
   checkoutPointReceipts CheckoutPointReceipt[]
@@ -148,6 +150,9 @@ model Store {
 }
 
 model Staff {
+  privateCustomerLink StaffCustomerLink? @relation("StaffPrivateCustomer")
+  recordedStaffCustomerLinks StaffCustomerLink[] @relation("StaffCustomerLinkRecorder")
+  staffSetupRequests StaffSetupRequest[]
   staffSchedules StaffSchedule[]
   staffScheduleRequests StaffScheduleRequest[]
   checkoutPointReceipts CheckoutPointReceipt[]
@@ -166,6 +171,7 @@ model Staff {
   passwordHash String
   role         Role
   isActive     Boolean  @default(true)
+  loginEnabled Boolean @default(true)
   sessionVersion Int     @default(0)
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
@@ -228,6 +234,7 @@ model AuditLog {
 }
 
 model Customer {
+  linkedStaffCustomer StaffCustomerLink?
   checkoutPointReceipts CheckoutPointReceipt[]
   pointYakumanDays PointYakumanDay[]
   pointCoupons PointCoupon[]
@@ -348,6 +355,7 @@ model PointLedgerEntry {
 }
 
 model Visit {
+  staffPrivate Boolean @default(false)
   checkoutPointReceipt CheckoutPointReceipt?
 
   id           String      @id @default(cuid())
@@ -1215,5 +1223,35 @@ model StaffScheduleRequest {
   createdAt DateTime @default(now()) @db.Timestamptz(3)
   store Store @relation(fields:[storeId],references:[id],onDelete:Restrict)
   staff Staff @relation(fields:[storeId,staffId],references:[storeId,id],onDelete:Restrict)
+  @@unique([storeId,requestKey])
+}
+
+model StaffCustomerLink {
+  id String @id @default(cuid())
+  storeId String
+  staffId String
+  customerId String
+  recordedByStaffId String
+  revision Int @default(1)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  store Store @relation(fields:[storeId],references:[id],onDelete:Restrict)
+  staff Staff @relation("StaffPrivateCustomer",fields:[storeId,staffId],references:[storeId,id],onDelete:Restrict)
+  customer Customer @relation(fields:[storeId,customerId],references:[storeId,id],onDelete:Restrict)
+  recordedBy Staff @relation("StaffCustomerLinkRecorder",fields:[storeId,recordedByStaffId],references:[storeId,id],onDelete:Restrict)
+  @@unique([storeId,staffId])
+  @@unique([storeId,customerId])
+}
+model StaffSetupRequest {
+  id String @id @default(cuid())
+  storeId String
+  actorStaffId String
+  requestKey String @db.VarChar(36)
+  operation String @db.VarChar(24)
+  inputHash String @db.VarChar(64)
+  entityId String
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  store Store @relation(fields:[storeId],references:[id],onDelete:Restrict)
+  actor Staff @relation(fields:[storeId,actorStaffId],references:[storeId,id],onDelete:Restrict)
   @@unique([storeId,requestKey])
 }

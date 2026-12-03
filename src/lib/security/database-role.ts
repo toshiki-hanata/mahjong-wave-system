@@ -43,6 +43,10 @@ export async function assertRuntimeDatabaseRole(database: Pick<PrismaClient, "$q
       FROM pg_roles r JOIN pg_database d ON d.datname = current_database()
       WHERE r.rolname = current_user`;
     if (rows.length !== 1 || rows[0].unsafe !== false) throw new Error("本番用DB権限の確認が必要です。");
+    if(env.STAFF_CUSTOMER_VISITS_ENABLED==="true"){
+      const setup=await database.$queryRaw<Array<{unsafe:boolean}>>`SELECT (has_table_privilege(current_user, ${qualifiedSqlTableName("StaffSetupRequest",env)}, 'UPDATE') OR has_table_privilege(current_user, ${qualifiedSqlTableName("StaffSetupRequest",env)}, 'DELETE') OR has_table_privilege(current_user, ${qualifiedSqlTableName("StaffCustomerLink",env)}, 'DELETE') OR has_table_privilege(current_user, ${qualifiedSqlTableName("Staff",env)}, 'INSERT') OR has_column_privilege(current_user, ${qualifiedSqlTableName("Staff",env)}, 'loginEnabled', 'UPDATE') OR has_column_privilege(current_user, ${qualifiedSqlTableName("Staff",env)}, 'role', 'UPDATE') OR has_column_privilege(current_user, ${qualifiedSqlTableName("Staff",env)}, 'isActive', 'UPDATE') OR NOT has_function_privilege(current_user, 'public.app_create_participant_staff(text,text,text,text,text,integer)', 'EXECUTE') OR NOT has_function_privilege(current_user, 'public.app_deactivate_participant_staff(text,text,text,integer)', 'EXECUTE')) AS unsafe`;
+      if(setup.length!==1||setup[0].unsafe!==false)throw new Error("スタッフ登録の権限を確認してください。");
+    }
     if(env.STAFF_SCHEDULES_ENABLED==="true"){
       const schedule=await database.$queryRaw<Array<{unsafe:boolean}>>`SELECT (has_table_privilege(current_user, ${qualifiedSqlTableName("StaffScheduleRequest",env)}, 'UPDATE') OR has_table_privilege(current_user, ${qualifiedSqlTableName("StaffScheduleRequest",env)}, 'DELETE') OR has_table_privilege(current_user, ${qualifiedSqlTableName("StaffSchedule",env)}, 'DELETE')) AS unsafe`;
       if(schedule.length!==1||schedule[0].unsafe!==false)throw new Error("シフト履歴の権限を確認してください。");

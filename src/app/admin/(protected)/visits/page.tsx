@@ -1,3 +1,4 @@
+import { staffModesEnabled } from "@/features/staff-participation/staff-mode-policy";
 import { StaffCheckoutNotice } from "@/features/points/rewards-panels";
 import { StaffParticipationForm } from "@/features/staff-participation/staff-participation-form";
 import { getAvailableStaffParticipants } from "@/features/staff-participation/staff-participation-queries";
@@ -15,7 +16,7 @@ import { QuickReceptionForm } from "@/features/visits/quick-reception-form";
 
 import { qrReceptionEnabled } from "@/features/qr-reception/policy";
 
-type VisitsPageProps = { searchParams: Promise<{ q?: string | string[]; notice?: string | string[]; receipt?: string | string[] }> };
+type VisitsPageProps = { searchParams: Promise<{ q?: string | string[]; notice?: string | string[]; changed?:string|string[]; receipt?: string | string[] }> };
 
 function first(value: string | string[] | undefined): string {
   return Array.isArray(value) ? value[0] ?? "" : value ?? "";
@@ -49,6 +50,7 @@ export default async function VisitsPage({ searchParams }: VisitsPageProps) {
       <Link className="button button-secondary" href="/admin/tables" prefetch={false}>卓に配置する →</Link>
     </header>
 
+    {notice === "staff-guest-joined" && <p className="visit-notice" role="status">私用の会員情報で来店受付しました。</p>}
     {notice === "staff-joined" && <p className="visit-notice" role="status">スタッフを待機に追加しました。卓画面で席を選択できます。</p>}
     {notice === "checked-out" && <p className="visit-notice" role="status">チェックアウトしました。</p>}
     {notice==="checked-out"&&process.env.CHECKOUT_POINTS_ENABLED==="true"&&prisma&&first(params.receipt)&&<StaffCheckoutNotice database={prisma} actor={{storeId:staff.storeId,staffId:staff.id,sessionVersion:staff.sessionVersion}} visitId={first(params.receipt)}/>}
@@ -64,7 +66,7 @@ export default async function VisitsPage({ searchParams }: VisitsPageProps) {
 
     <section className="panel visit-search-panel">
       <div className="visit-section-heading"><div><h2>1. 登録済みのお客さんを検索</h2><p>お名前・呼び名・会員番号で探せます。無効の登録も表示します。</p></div></div>
-      <form className="visit-customer-search" method="get">
+      <form className="visit-customer-search" method="get" data-confirm-leave>
         <label htmlFor="visit-customer-query">お名前・呼び名・会員番号</label>
         <div><input id="visit-customer-query" name="q" type="search" maxLength={100} defaultValue={query} placeholder="例：佐藤、W0001" /><button className="button button-primary" type="submit">検索</button></div>
       </form>
@@ -82,7 +84,7 @@ export default async function VisitsPage({ searchParams }: VisitsPageProps) {
       <QuickReceptionForm key={query} initialRequestId={randomUUID()} initialName={query} />
     </section>
 
-    <details className="panel business-panel"><summary>スタッフを参加させる</summary><p>登録済みのスタッフを待機に追加します。参加終了は待機に戻してから行います。</p><StaffParticipationForm key={staffRequestKey} requestKey={staffRequestKey} staff={availableStaff.map((person) => ({ ...person, alreadyParticipating: visits.some((visit) => visit.customer.participantStaffId === person.id) }))} /><Link className="text-link" href="/admin/staff-games">スタッフ成績・参加本数へ →</Link></details>
+    <details className="panel business-panel"><summary>スタッフの勤務参加・私用来店</summary><p>当日のシフトは営業開始時に勤務として待機へ追加します。シフトがない日の参加は、勤務か私用かを選んでください。既に来店・参加中なら、一度終了してから切り替えます。</p>{staffModesEnabled()&&(staff.role==="OWNER"||staff.role==="MANAGER")&&<p><Link href="/admin/staff-games/setup" prefetch={false}>スタッフ登録・私用会員の連携へ</Link></p>}<StaffParticipationForm key={"staff-join-"+(first(params.changed)||"initial")} modesEnabled={staffModesEnabled()} requestKey={staffRequestKey} staff={availableStaff.map(person=>{const working=visits.some(v=>v.customer.participantStaffId===person.id),privateVisit=person.privateCustomerId?visits.some(v=>v.customer.id===person.privateCustomerId):false;return{...person,alreadyParticipating:working||privateVisit,currentMode:working?"WORK":privateVisit?"CUSTOMER":null};})} /><Link className="text-link" href="/admin/staff-games">スタッフ成績・参加本数へ →</Link></details>
 
     <section className="visit-open-section" aria-labelledby="open-visits-title">
       <div className="visit-section-heading visit-list-heading"><div><h2 id="open-visits-title">来店・スタッフ参加一覧</h2><p>日付をまたいだ未退店Visitも表示します。</p></div><span className="visit-open-count">{counts?.total ?? 0}名</span></div>

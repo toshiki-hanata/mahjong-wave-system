@@ -2,6 +2,7 @@ import "server-only";
 import { randomBytes } from "node:crypto";
 import { Prisma, type PrismaClient } from "@prisma/client";
 import { lockBusinessStore, requireOpenBusinessDay } from "@/features/business-days/business-day-service";
+import { DuplicateOpenVisitError } from "@/features/visits/visit-service";
 import { checkInVisitInTransaction } from "@/features/visits/visit-service";
 import { nextReceptionCode } from "@/features/visits/reception-service";
 import { receptionNameKey } from "@/features/visits/reception-schemas";
@@ -98,7 +99,7 @@ export async function approveReceptionRequest(database: Database, raw: Reception
     const customer = await tx.customer.findFirst({ where: { id: customerId, storeId: context.storeId, isActive: true, participantStaffId: null }, select: { id: true } });
     if (!customer) throw unavailable();
     const open = await tx.visit.findFirst({ where: { storeId: context.storeId, customerId, status: { in: ["WAITING", "PLAYING"] } }, select: { id: true } });
-    const visitId = open?.id ?? await checkInVisitInTransaction(tx, customerId, context);
+    let visitId:string;try{visitId=open?.id??await checkInVisitInTransaction(tx,customerId,context);}catch(e){if(e instanceof DuplicateOpenVisitError)throw new QrReceptionError("同じ方が勤務として参加中です。参加終了後に来店を確認してください。");throw e;}
     await tx.qrReceptionRequest.update({ where: { id: request.id }, data: { status: "APPROVED", customerId, visitId, reviewedByStaffId: context.staffId, reviewedAt: now } });
     await recordAuditLog({ storeId: context.storeId, actorStaffId: context.staffId, action: "QR_RECEPTION_APPROVE", entityType: "QrReceptionRequest", entityId: request.id, metadata: { customerId, visitId, createdCustomer: input.mode === "new", reusedOpenVisit: Boolean(open) } }, tx);
     return { replayed: false, visitId };

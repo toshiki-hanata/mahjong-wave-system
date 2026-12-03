@@ -15,7 +15,7 @@ const navigation: Array<{ label: string; icon: string; href: string; count?: str
   { label: "会計", icon: "￥", href: "#accounting", unavailable: true },
 ];
 
-export function Sidebar({ storeName, staffName, role, canManageStaff, canViewReports, canManageSchedules=false }: { storeName: string; staffName: string; role: string; canManageStaff: boolean; canViewReports: boolean; canManageSchedules?: boolean }) {
+export function Sidebar({ storeName, staffName, role, canManageStaff, canViewReports, showRankings, canManageSchedules=false }: { storeName: string; staffName: string; role: string; canManageStaff: boolean; canViewReports: boolean; showRankings: boolean; canManageSchedules?: boolean }) {
   const [open, setOpen] = useState(false);
   const pathname = usePathname();
   const toggleRef = useRef<HTMLButtonElement>(null);
@@ -80,8 +80,8 @@ export function Sidebar({ storeName, staffName, role, canManageStaff, canViewRep
         {canManageStaff && <a className={`nav-item${pathname.startsWith("/admin/staff-sessions") ? " active" : ""}`} href="/admin/staff-sessions" onClick={() => setOpen(false)}><span className="nav-icon">♙</span>スタッフセッション管理</a>}
         {canManageStaff && <a className={`nav-item${pathname === "/admin/security/mfa" ? " active" : ""}`} href="/admin/security/mfa" onClick={() => setOpen(false)}><span className="nav-icon">⚿</span>自分の追加認証</a>}
         <a className="nav-item" href="/admin/business-days" onClick={() => setOpen(false)}><span className="nav-icon">▥</span>売上・本数</a>
-        <a className={`nav-item${pathname === "/admin/rankings" ? " active" : ""}`} href="/admin/rankings" onClick={() => setOpen(false)}><span className="nav-icon">♜</span>ランキング</a>
-        {canManageRules && <a className={`nav-item${pathname.startsWith("/admin/rankings/settings") ? " active" : ""}`} href="/admin/rankings/settings" onClick={() => setOpen(false)}><span className="nav-icon">⚙</span>ランキング規定打数</a>}
+        {showRankings && <a className={`nav-item${pathname === "/admin/rankings" ? " active" : ""}`} href="/admin/rankings" onClick={() => setOpen(false)}><span className="nav-icon">♜</span>ランキング</a>}
+        {showRankings && canManageRules && <a className={`nav-item${pathname.startsWith("/admin/rankings/settings") ? " active" : ""}`} href="/admin/rankings/settings" onClick={() => setOpen(false)}><span className="nav-icon">⚙</span>ランキング規定打数</a>}
       </nav>
       <div className="sidebar-bottom"><span className="nav-item is-disabled" role="link" aria-disabled="true"><span className="nav-icon">⚙</span>店舗設定<small className="nav-note">準備中</small></span>
         <div className="user-card"><span className="user-avatar">{staffName.slice(0, 1)}</span><span><strong>{staffName}</strong><small>{role}</small></span><form action={logoutAction} data-confirm-leave><button className="more-button" aria-label="ログアウト" title="このアカウントの全端末からログアウト">↪</button></form></div>

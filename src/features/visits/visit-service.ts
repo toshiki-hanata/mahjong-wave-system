@@ -5,6 +5,7 @@ import { recordAuditLog } from "@/lib/audit-log";
 import { lockBusinessStore, requireOpenBusinessDay } from "@/features/business-days/business-day-service";
 import { staffParticipantsAreActive } from "@/features/staff-participation/participant-availability";
 
+import { linkedPersonHasOtherOpenVisit,isStaffPrivateCustomer } from "@/features/staff-participation/staff-customer-availability";
 import { awardCheckoutPoints } from "@/features/points/checkout-service";
 
 type TransactionDatabase = Pick<PrismaClient, "$transaction">;
@@ -133,7 +134,7 @@ export async function checkInVisit(
   context: VisitContext,
 ): Promise<string> {
   try {
-    return await database.$transaction((tx) => checkInVisitInTransaction(tx, customerId, context));
+    return await database.$transaction((tx) => checkInVisitInTransaction(tx, customerId, context), { maxWait:10000,timeout:30000 });
   } catch (error) {
     // The partial unique index is the final concurrency guard; this pre-check is only for UX.
     if (isUniqueViolation(error)) throw new DuplicateOpenVisitError();
@@ -163,12 +164,15 @@ export async function checkInVisitInTransaction(
   });
   if (openVisit) throw new DuplicateOpenVisitError();
 
+  if (await linkedPersonHasOtherOpenVisit(tx,context.storeId,{id:customerId,participantStaffId:customer.participantStaffId})) throw new DuplicateOpenVisitError();
+
   const checkedInAt = new Date();
   const visit = await tx.visit.create({
     data: {
       storeId: context.storeId,
       customerId,
       businessDayId: businessDay.id,
+      staffPrivate:!customer.participantStaffId&&await isStaffPrivateCustomer(tx,context.storeId,customerId),
       checkedInAt,
       status: VisitStatus.WAITING,
     },
@@ -217,7 +221,7 @@ export async function checkOutVisit(
 
     const current = await tx.visit.findFirst({
       where: { id: visitId, storeId: context.storeId },
-      select: { id: true, customerId: true, businessDayId: true, status: true },
+      select: { id: true, customerId: true, businessDayId: true, status: true,staffPrivate:true },
     });
     if (!current) return false;
     if (current.status === VisitStatus.PLAYING || current.status !== VisitStatus.WAITING) {

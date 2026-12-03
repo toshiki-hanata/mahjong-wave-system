@@ -32,7 +32,7 @@ function context(profile: Pick<StaffMfa, "staffId" | "storeId">, purpose: string
 function fresh(challenge: Challenge, now: Date): boolean {
   const { profile } = challenge, { staff } = profile;
   return !challenge.consumedAt && challenge.expiresAt > now && challenge.createdAt <= now
-    && staff.isActive && staff.store.isActive && isStaffMfaRole(staff.role) && staff.role === challenge.role
+    && staff.isActive && staff.loginEnabled && staff.store.isActive && isStaffMfaRole(staff.role) && staff.role === challenge.role
     && staff.sessionVersion === challenge.sessionVersion && profile.version === challenge.mfaVersion
     && (challenge.kind === "ENROLL" ? !profile.enabledAt : Boolean(profile.enabledAt));
 }
@@ -49,7 +49,7 @@ async function failed(tx: Prisma.TransactionClient, profile: StaffMfa, kind: str
   return { status: "INVALID" };
 }
 async function nextSessionVersion(tx: Prisma.TransactionClient, actor: MfaActor): Promise<number> {
-  const result = await tx.staff.updateMany({ where: { id: actor.id, storeId: actor.storeId, isActive: true, role: actor.role, sessionVersion: actor.sessionVersion }, data: { sessionVersion: { increment: 1 } } });
+  const result = await tx.staff.updateMany({ where: { id: actor.id, storeId: actor.storeId, isActive: true, loginEnabled: true, role: actor.role, sessionVersion: actor.sessionVersion }, data: { sessionVersion: { increment: 1 } } });
   if (result.count !== 1) throw new Error("追加認証をやり直してください。");
   return actor.sessionVersion + 1;
 }
@@ -73,7 +73,7 @@ export async function beginMfaChallenge(database: Database, actor: MfaActor, res
   mfaEncryptionKey();
   return database.$transaction(async tx => {
     await lockStore(tx, actor.storeId, actor.id);
-    const staff = await tx.staff.findFirst({ where: { id: actor.id, storeId: actor.storeId, isActive: true, role: actor.role, sessionVersion: actor.sessionVersion, store: { isActive: true } } });
+    const staff = await tx.staff.findFirst({ where: { id: actor.id, storeId: actor.storeId, isActive: true, loginEnabled: true, role: actor.role, sessionVersion: actor.sessionVersion, store: { isActive: true } } });
     if (!staff || !isStaffMfaRole(staff.role)) return { status: "INVALID" };
     const profile = await tx.staffMfa.findUnique({ where: { staffId: staff.id } }), now = await clock(tx);
     if (!profile || (!profile.enabledAt && (!profile.enrollmentTokenHash || !profile.enrollmentExpiresAt || profile.enrollmentExpiresAt <= now))) return { status: "SETUP_REQUIRED" };
@@ -188,7 +188,7 @@ export async function beginMfaReplacement(database: Database, actor: MfaActor, p
   mfaEncryptionKey();
   return database.$transaction(async tx => {
     await lockStore(tx, actor.storeId, actor.id);
-    const staff = await tx.staff.findFirst({ where: { id: actor.id, storeId: actor.storeId, isActive: true, role: actor.role, sessionVersion: actor.sessionVersion, store: { isActive: true } } });
+    const staff = await tx.staff.findFirst({ where: { id: actor.id, storeId: actor.storeId, isActive: true, loginEnabled: true, role: actor.role, sessionVersion: actor.sessionVersion, store: { isActive: true } } });
     const profile = await tx.staffMfa.findUnique({ where: { staffId: actor.id } }), now = await clock(tx);
     if (!staff || !isStaffMfaRole(staff.role) || !profile?.enabledAt || !profile.secretCiphertext) return { status: "INVALID" as const };
     if (!await attempt(tx, profile, now)) return { status: "LIMITED" as const };

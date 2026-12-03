@@ -1,9 +1,11 @@
 import "server-only";
+import { staffModesEnabled } from "./staff-mode-policy";
 import type { PrismaClient } from "@prisma/client";
 import { calculateCustomerPerformance, scorePrecisionFromSnapshot } from "@/features/rankings/ranking-metrics";
 
-export async function getAvailableStaffParticipants(database: Pick<PrismaClient, "staff"> | null, storeId: string) {
+export async function getAvailableStaffParticipants(database: Pick<PrismaClient, "staff"> | null, storeId: string):Promise<Array<{id:string;name:string;privateCustomerId?:string|null;privateCustomerReady?:boolean}>> {
   if (!database) return [];
+  if(staffModesEnabled()){const rows=await database.staff.findMany({where:{storeId,isActive:true},orderBy:[{name:"asc"},{id:"asc"}],select:{id:true,name:true,privateCustomerLink:{select:{customerId:true,customer:{select:{isActive:true}}}}}});return rows.map(s=>({id:s.id,name:s.name,privateCustomerId:s.privateCustomerLink?.customerId??null,privateCustomerReady:s.privateCustomerLink?.customer.isActive??false}));}
   return database.staff.findMany({ where: { storeId, isActive: true }, orderBy: [{ name: "asc" }, { id: "asc" }], select: { id: true, name: true } });
 }
 

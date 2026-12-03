@@ -43,4 +43,12 @@ describe("deployment DB boundary", () => {
     const query = vi.fn().mockResolvedValue([{ unsafe: true }]);
     await expect(assertRuntimeDatabaseRole({ $queryRaw: query } as unknown as Pick<PrismaClient, "$queryRaw">, { NODE_ENV: "development", VERCEL: "1", DATABASE_ENVIRONMENT: "development" })).rejects.toThrow();
   });
+  it.each([true, false])("checks restricted staff functions and column permissions before enabling staff setup (%s)", async unsafe => {
+    const query = vi.fn().mockResolvedValueOnce([{ unsafe: false }]).mockResolvedValueOnce([{ unsafe }]);
+    const check = assertRuntimeDatabaseRole({ $queryRaw: query } as unknown as Pick<PrismaClient, "$queryRaw">, { NODE_ENV: "production", STAFF_CUSTOMER_VISITS_ENABLED: "true" });
+    if (unsafe) await expect(check).rejects.toThrow();
+    else await expect(check).resolves.toBeUndefined();
+    expect(query).toHaveBeenCalledTimes(2);
+  });
+
 });

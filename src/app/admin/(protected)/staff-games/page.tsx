@@ -1,3 +1,4 @@
+import { staffModesEnabled } from "@/features/staff-participation/staff-mode-policy";
 import { finalPointsLabel } from "@/features/games/game-result-format";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -14,10 +15,10 @@ export default async function StaffGamesPage({ searchParams }: { searchParams: P
   const when = (date: Date) => new Intl.DateTimeFormat("ja-JP", { timeZone: data.selectedDay?.timezone ?? actor.storeTimezone, dateStyle: "short", timeStyle: "short" }).format(date);
   return <div className="page-content business-page">
     <header className="business-heading"><p className="eyebrow">STAFF PARTICIPATION</p><h1>スタッフ成績・参加本数</h1><p>{data.canViewAll ? "自店舗のスタッフ別に確認できます。" : "自分の参加本数と成績を確認できます。"} 訂正前の結果を重ねて数えません。</p></header>
-    <div className="business-links"><Link className="button button-secondary" href="/admin/visits">スタッフ参加・終了へ</Link><Link className="button button-secondary" href="/admin/tables">卓・対局へ</Link></div>
+    <div className="business-links">{staffModesEnabled()&&data.canViewAll&&<Link prefetch={false} className="button button-secondary" href="/admin/staff-games/setup">スタッフ登録・私用会員の連携</Link>}<Link className="button button-secondary" href="/admin/visits">スタッフ参加・終了へ</Link><Link className="button button-secondary" href="/admin/tables">卓・対局へ</Link></div>
     <section className="panel business-panel"><h2>営業ごとの参加本数</h2>
       <form method="get" className="business-controls"><label htmlFor="staff-games-day">対象の営業（最近30営業）</label><select id="staff-games-day" name="businessDayId" defaultValue={data.selectedDay?.id ?? ""} disabled={!data.days.length}>{!data.days.length && <option value="">営業の記録はまだありません</option>}{data.days.map((day) => <option key={day.id} value={day.id}>{day.label}開始 · {when(day.openedAt)} · {day.closedAt ? "終了" : "営業中"}</option>)}</select><button className="button button-secondary" disabled={!data.days.length}>表示する</button></form>
-      <p>参加した半荘1回＝1本。店舗全体の本数とは別に、各スタッフの参加本数を記録します。現在はお客さん向けランキング・特典ポイントの対象外です（暫定）。</p>
+      <p>参加した半荘1回＝1本。店舗全体の本数とは別に、各スタッフの参加本数を記録します。勤務用の参加はお客さん向けランキング・特典ポイントの対象外です（暫定）。私用の来店は連携した会員の記録で確認します。</p>
     </section>
     {!data.staff.length && <p>確認できるスタッフ情報はありません。</p>}
     {data.staff.map((person) => <article className="panel business-panel" key={person.id}>

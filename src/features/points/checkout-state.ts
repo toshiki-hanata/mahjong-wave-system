@@ -1,13 +1,14 @@
 import "server-only";
 import type { Prisma } from "@prisma/client";
+import { staffModesEnabled } from "@/features/staff-participation/staff-mode-policy";
 import { z } from "zod";
 import { POINT_KEYS,MAX_POINTS,pointPartsSchema,emptyPointParts,pointTargets } from "./checkout-policy";
 const offset=z.number().int().min(-MAX_POINTS).max(0);
 const offsetsSchema=z.object({visit:offset,streak:offset,fiveGames:offset,tops:offset,yakuman:offset});
 export async function readCheckoutPointState(tx:Prisma.TransactionClient,storeId:string,customerId:string,day:{id:string;openedAt:Date}){
   const previousDay=await tx.businessDay.findFirst({where:{storeId,openedAt:{lt:day.openedAt}},orderBy:[{openedAt:"desc"},{id:"desc"}],select:{id:true}});
-  const consecutive=previousDay?Boolean(await tx.visit.findFirst({where:{storeId,customerId,businessDayId:previousDay.id},select:{id:true}})):false;
-  const where:Prisma.GamePlayerResultWhereInput={storeId,customerId,game:{storeId,businessDayId:day.id,status:"CONFIRMED"}};
+  const consecutive=previousDay?Boolean(await tx.visit.findFirst({where:{storeId,customerId,businessDayId:previousDay.id,...(staffModesEnabled()?{staffPrivate:false}:{})},select:{id:true}})):false;
+  const where:Prisma.GamePlayerResultWhereInput={storeId,customerId,...(staffModesEnabled()?{visit:{is:{staffPrivate:false}}}:{}),game:{storeId,businessDayId:day.id,status:"CONFIRMED"}};
   const[games,tops,yakuman,receipts,acknowledgements,current]=await Promise.all([
     tx.gamePlayerResult.count({where}),tx.gamePlayerResult.count({where:{...where,rank:1}}),
     tx.pointYakumanDay.findUnique({where:{storeId_customerId_businessDayId:{storeId,customerId,businessDayId:day.id}}}),

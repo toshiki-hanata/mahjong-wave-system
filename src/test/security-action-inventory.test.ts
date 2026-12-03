@@ -4,6 +4,7 @@ import path from "node:path";
 import ts from "typescript";
 
 const protectedActions: Record<string, string[]> = {
+  "staff-games/setup":["createParticipationStaffAction","linkStaffCustomerAction","deactivateParticipationStaffAction"],
   schedules: ["saveScheduleAction","cancelScheduleAction","previewScheduleCsvAction","importScheduleCsvAction"],
   reports: ["saveWorkerAction", "saveShiftAction", "recordCashAction", "voidCashAction", "voidShiftAction", "saveReportNoteAction", "saveReportProductAction", "recordReportStockAction", "voidReportStockAction", "saveReportSetRatesAction", "recordReportSetEntryAction", "voidReportSetEntryAction"],
   "point-rewards": ["acknowledgePointReviewAction","saveCouponGoalAction","saveYakumanDayAction","redeemPointCouponAction"],

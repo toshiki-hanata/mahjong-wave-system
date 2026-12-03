@@ -3,11 +3,11 @@ import type { PrismaClient } from "@prisma/client";
 import { reserveStaffAction, StaffActionIdentityError } from "./staff-action-quota";
 const actor = { id: "fixture-staff", storeId: "fixture-store", role: "STAFF", sessionVersion: 2 };
 function fixture() {
-  const state = { clock: new Date("2026-11-16T00:00:00Z"), version: 2, audits: [] as Array<{ createdAt: Date }>, failAudit: false };
+  const state = { clock: new Date("2026-11-16T00:00:00Z"), version: 2, loginEnabled: true, audits: [] as Array<{ createdAt: Date }>, failAudit: false };
   let queue = Promise.resolve();
   const tx = {
     $queryRaw: async (sql: TemplateStringsArray) => sql.join().includes("CURRENT_TIMESTAMP") ? [{ now: state.clock }] : [{ id: actor.storeId, timezone: "Asia/Tokyo", freeGamePriceYen: 2500 }],
-    staff: { findFirst: async () => ({ role: "STAFF", sessionVersion: state.version }) },
+    staff: { findFirst: async ({ where }: { where: { loginEnabled?: boolean } }) => where.loginEnabled && !state.loginEnabled ? null : ({ role: "STAFF", sessionVersion: state.version }) },
     auditLog: {
       count: async ({ where }: { where: { createdAt: { gte: Date } } }) => state.audits.filter(x => x.createdAt >= where.createdAt.gte).length,
       create: async () => { if (state.failAudit) throw new Error("fixture audit failure"); state.audits.push({ createdAt: state.clock }); },
@@ -32,5 +32,10 @@ describe("shared staff-action quota", () => {
     await expect(reserveStaffAction(database, actor)).rejects.toBeInstanceOf(StaffActionIdentityError); expect(state.audits).toHaveLength(0);
     state.version = 2; state.failAudit = true;
     await expect(reserveStaffAction(database, actor)).rejects.toThrow(); expect(state.audits).toHaveLength(0);
+  });
+  it("rejects participation-only staff before reserving an action", async () => {
+    const { database, state } = fixture(); state.loginEnabled = false;
+    await expect(reserveStaffAction(database, actor)).rejects.toBeInstanceOf(StaffActionIdentityError);
+    expect(state.audits).toHaveLength(0);
   });
 });

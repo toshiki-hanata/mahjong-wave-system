@@ -5,7 +5,7 @@ import type { OperationalDashboardData } from "./get-dashboard-data";
 const yen = (value: number) => `${value.toLocaleString("ja-JP")}円`;
 const time = (value: Date, timezone: string) => new Intl.DateTimeFormat("ja-JP", { timeZone: timezone, month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }).format(value);
 
-export function OperationalDashboard({ data, staffName, timezone }: { data: OperationalDashboardData | null; staffName: string; timezone: string }) {
+export function OperationalDashboard({ data, staffName, timezone, showRankings }: { data: OperationalDashboardData | null; staffName: string; timezone: string; showRankings: boolean }) {
   return <div className="page-content operations-home">
     <header className="business-heading"><p className="eyebrow">STORE OPERATIONS</p><h1>店舗ホーム</h1><p>{staffName}さん · 受付から営業終了まで、ここから進められます。</p></header>
     <nav className="operations-entry" aria-label="主な業務">
@@ -52,6 +52,6 @@ export function OperationalDashboard({ data, staffName, timezone }: { data: Oper
         <p>過去の営業の本数・売上は<Link prefetch={false} className="text-link" href="/admin/business-days">営業履歴</Link>で確認できます。</p>
       </section>
     </>}
-    <nav className="operations-related" aria-label="顧客と成績"><Link prefetch={false} className="text-link" href="/admin/customers">顧客名簿 →</Link><Link prefetch={false} className="text-link" href="/admin/rankings">店内ランキング →</Link></nav>
+    <nav className="operations-related" aria-label="顧客と成績"><Link prefetch={false} className="text-link" href="/admin/customers">顧客名簿 →</Link>{showRankings && <Link prefetch={false} className="text-link" href="/admin/rankings">店内ランキング →</Link>}</nav>
   </div>;
 }

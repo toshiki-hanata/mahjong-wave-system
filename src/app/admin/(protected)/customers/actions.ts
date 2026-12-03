@@ -52,6 +52,7 @@ export async function createCustomerAction(_previous: CustomerFormState, formDat
     throw error;
   }
   revalidatePath("/admin/customers");
+  revalidatePath("/admin", "layout");
   redirect(`/admin/customers/${id}`);
 }
 
@@ -70,6 +71,7 @@ export async function updateCustomerAction(customerId: string, _previous: Custom
   }
   revalidatePath("/admin/customers");
   revalidatePath(`/admin/customers/${customerId}`);
+  revalidatePath("/admin", "layout");
   redirect(`/admin/customers/${customerId}`);
 }
 
@@ -82,6 +84,7 @@ export async function deactivateCustomerAction(formData: FormData): Promise<void
   if (deactivated) {
     revalidatePath("/admin/customers");
     revalidatePath(`/admin/customers/${customerId}`);
+    revalidatePath("/admin", "layout");
   }
   redirect(`/admin/customers/${customerId}`);
 }

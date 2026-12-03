@@ -1,4 +1,5 @@
 import "server-only";
+import { isStaffPrivateCustomer } from "@/features/staff-participation/staff-customer-availability";
 import { createHash,randomUUID } from "node:crypto";
 import { Prisma,type PrismaClient } from "@prisma/client";
 import { lockBusinessStore } from "@/features/business-days/business-day-service";
@@ -57,8 +58,8 @@ export async function redeemPointCoupon(db:Pick<PrismaClient,"$transaction">,raw
   });
 }
 /** Called only inside checkout's transaction after the store/customer locks and status update. */
-export async function awardCheckoutPoints(tx:Prisma.TransactionClient,visit:{id:string;customerId:string;businessDayId:string|null},actor:PointActor){
-  if(!checkoutPointsEnabled()||!visit.businessDayId)return null;await staff(tx,actor);
+export async function awardCheckoutPoints(tx:Prisma.TransactionClient,visit:{id:string;customerId:string;businessDayId:string|null;staffPrivate?:boolean},actor:PointActor){
+  if(!checkoutPointsEnabled()||!visit.businessDayId||visit.staffPrivate)return null;await staff(tx,actor);
   const customer=await tx.customer.findFirst({where:{id:visit.customerId,storeId:actor.storeId,isActive:true,participantStaffId:null}});
   if(!customer)return null;
   const prior=await tx.checkoutPointReceipt.findUnique({where:{storeId_visitId:{storeId:actor.storeId,visitId:visit.id}}});if(prior)return prior;
@@ -81,14 +82,15 @@ export async function awardCheckoutPoints(tx:Prisma.TransactionClient,visit:{id:
 }
 export async function readCheckoutCustomer(tx:Prisma.TransactionClient,subject:{storeId:string;customerId:string}){
   if(!checkoutPointsEnabled())return null;
-  const where={storeId:subject.storeId,customerId:subject.customerId},latest=await tx.visit.findFirst({where,orderBy:[{checkedInAt:"desc"},{id:"desc"}],select:{id:true,status:true}});
+  const where={storeId:subject.storeId,customerId:subject.customerId},latest=await tx.visit.findFirst({where,orderBy:[{checkedInAt:"desc"},{id:"desc"}],select:{id:true,status:true,staffPrivate:true}});
+  const pointsExcluded=Boolean(latest?.staffPrivate)||await isStaffPrivateCustomer(tx,subject.storeId,subject.customerId);
   const[receipt,coupons,balance]=await Promise.all([
     latest?.status==="CHECKED_OUT"?tx.checkoutPointReceipt.findUnique({where:{storeId_visitId:{storeId:subject.storeId,visitId:latest.id}},select:{id:true,earnedPoints:true,balanceAfter:true,breakdown:true,createdAt:true}}):null,
     tx.pointCoupon.findMany({where,orderBy:[{createdAt:"desc"},{id:"desc"}],take:100,select:{id:true,title:true,description:true,threshold:true,createdAt:true,redeemedAt:true}}),
     tx.pointLedgerEntry.aggregate({where,_sum:{delta:true}})
   ]);
-  const value=balance._sum.delta??0,next=await tx.pointCouponGoal.findFirst({where:{storeId:subject.storeId,isActive:true,coupons:{none:where}},orderBy:[{threshold:"asc"},{id:"asc"}],select:{title:true,description:true,threshold:true}});
-  return{balance:value,activeVisit:Boolean(latest&&latest.status!=="CHECKED_OUT"),receipt:receipt?{...receipt,breakdown:pointPartsSchema.parse(receipt.breakdown)}:null,coupons,next:next?{...next,remaining:Math.max(0,next.threshold-value)}:null};
+  const value=balance._sum.delta??0,next=pointsExcluded?null:await tx.pointCouponGoal.findFirst({where:{storeId:subject.storeId,isActive:true,coupons:{none:where}},orderBy:[{threshold:"asc"},{id:"asc"}],select:{title:true,description:true,threshold:true}});
+  return{pointsExcluded,staffPrivateCheckout:Boolean(latest?.status==="CHECKED_OUT"&&latest.staffPrivate),balance:value,activeVisit:Boolean(latest&&latest.status!=="CHECKED_OUT"),receipt:receipt?{...receipt,breakdown:pointPartsSchema.parse(receipt.breakdown)}:null,coupons,next:next?{...next,remaining:Math.max(0,next.threshold-value)}:null};
 }
 export async function readStaffCheckout(db:PrismaClient,actor:PointActor,customerId:string){
   return db.$transaction(async tx=>{
