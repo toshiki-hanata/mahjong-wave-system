@@ -45,4 +45,7 @@
 
 - 既存を含む609件成功・66件未実行。画面遷移・認可等の集中70件成功。
 - 型・lint・本番ビルド成功、全依存npm auditの既知脆弱性0件。
-- ブラウザ・公開URLの最終確認結果は検証終了後に追記する。実iPhone／Androidは未確認。
+- Chrome（ローカルの本番ビルド・隔離DB）33項目、WebKit（HTTPSの隔離Preview・同じソース）33項目成功。390pxで横はみ出しなし、JavaScriptエラー0。受付・卓開始・順位保存・席替え・卓終了・全員退店・営業終了を操作し、他店舗IDの404とSTAFFの設定拒否も確認した。
+- ソース 2e86700caf1f41e572e958b1d905655b470fc089 を通常Previewへ反映。固定URL https://mahjong-wave-trial.vercel.app を更新し、HTTP101＋日報15＋シフト6＝122項目成功。deployment dpl_u2dJ9ZP3gz79uRm5ZDcM57ACpRB7。Vercel Productionへの配置ではない。
+- 既存STAFFのログイン／業務5画面／設定と日報CSVの拒否、OWNERのログイン／10画面を読取確認。既存QRの設定・版とMFA情報は保持し、顧客・来店・対局・ポイントを書き込まない。MFAの試運転中の必須省略は保持。
+- 実iPhone／Android、実営業、通信断を含む実機受入は未確認。
