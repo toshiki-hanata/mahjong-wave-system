@@ -76,6 +76,7 @@ export async function createGameAction(_previous: GameFormState, formData: FormD
     result = await createGame(prisma, parsed.data, { storeId: staff.storeId, staffId: staff.id });
   } catch (error) { return gameFormError(error); }
   revalidatePath("/admin", "layout");
+  if (formData.get("afterSave") === "table") redirect("/admin/tables/session/"+encodeURIComponent(parsed.data.tableSessionId));
   if (formData.get("afterSave") === "next") redirect(`/admin/tables/${parsed.data.tableSessionId}/games/new?saved=${result.sequenceNumber}`);
   redirect(`/admin/tables/${parsed.data.tableSessionId}/games/${result.id}?notice=saved`);
 }

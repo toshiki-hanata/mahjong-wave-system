@@ -4,6 +4,7 @@ import { Role } from "@prisma/client";
 import TablesPage from "@/app/admin/(protected)/tables/page";
 import { getTablePageData } from "./table-queries";
 import { requireRole } from "@/lib/auth/current-staff";
+import { TableWorkspace } from "./table-workspace";
 import { tableOperationRoles } from "./table-permissions";
 
 const fixture = vi.hoisted(() => ({ database: {} as object | null }));
@@ -30,7 +31,7 @@ beforeEach(() => {
 describe("table list for store operations", () => {
   it("uses configured table counts rather than a fixed seven, excluding archived tables", async () => {
     const html = await render();
-    expect(html.match(/<h3>/g)).toHaveLength(8);
+    expect(html.match(/class="panel table-operation-card"/g)).toHaveLength(8);
     expect(html).toContain("すべての営業卓</span><strong>8<small>");
     expect(html).toContain("空き卓</span><strong>5<small>");
     expect(html).toContain("フリー</span><strong>3<small>");
@@ -40,17 +41,17 @@ describe("table list for store operations", () => {
   });
   it("filters available tables without changing the overview totals", async () => {
     const html = await render({ state: "available" });
-    expect(html.match(/<h3>/g)).toHaveLength(5);
+    expect(html.match(/class="panel table-operation-card"/g)).toHaveLength(5);
     expect(html).not.toContain("検証卓6");
-    expect(html).toContain('href="/admin/tables?state=available" aria-current="page"');
+    expect(html.match(/<a[^>]*aria-current="page"[^>]*>/g)?.join("")).toContain('href="/admin/tables?state=available"');
     expect(html).toContain("フリー</span><strong>3<small>");
   });
-  it("filters free tables and keeps result-entry links and start times", async () => {
+  it("filters free tables and sends the selected session to its own operation screen", async () => {
     const html = await render({ state: "free" });
-    expect(html.match(/<h3>/g)).toHaveLength(3);
-    expect(html).not.toContain("<h3>検証卓1</h3>");
-    expect(html).toContain("fixture-session-6/games/new");
-    expect(html).toContain("フリー · 開始");
+    expect(html.match(/class="panel table-operation-card"/g)).toHaveLength(3);
+    expect(html).not.toContain("検証卓1");
+    expect(html).toContain("/admin/tables/session/fixture-session-6");
+    expect(html).not.toContain("/games/new");
   });
   it("does not expose archived tables to STAFF even with a crafted URL", async () => {
     const html = await render({ inactive: "1" });
@@ -59,25 +60,37 @@ describe("table list for store operations", () => {
     expect(html).not.toContain("保管・無効の卓");
     vi.mocked(requireRole).mockResolvedValue({ ...staff, role: Role.MANAGER });
     const manager = await render({ inactive: "1" });
-    expect(manager).toContain("検証卓99");
-    expect(manager).toContain('href="/admin/tables?state=free&amp;inactive=1"');
+    expect(manager).not.toContain("検証卓99");
+    expect(manager).toContain('href="/admin/tables/settings"');
+    expect(renderToStaticMarkup(await TableWorkspace({mode:"settings"}))).toContain("検証卓99");
     const filtered = await render({ inactive: "1", state: "free" });
     expect(filtered).not.toContain("検証卓99");
   });
   it.each(["unknown", ["free", "available"]])("falls back to all tables for invalid or repeated filters: %s", async (state) => {
     const html = await render({ state });
-    expect(html.match(/<h3>/g)).toHaveLength(8);
-    expect(html).toContain('href="/admin/tables" aria-current="page"');
+    expect(html.match(/class="panel table-operation-card"/g)).toHaveLength(8);
+    expect(html.match(/<a[^>]*aria-current="page"[^>]*>/g)?.join("")).toContain('href="/admin/tables"');
   });
   it("explains an empty filter and does not treat missing DB data as zero known tables", async () => {
     vi.mocked(getTablePageData).mockResolvedValue({ tables: [table(1)], waitingVisits: [], recentSessions: [] });
-    expect(await render({ state: "free" })).toContain("現在、フリーで利用中の卓はありません。");
+    expect(await render({ state: "free" })).toContain("該当する営業卓はありません。");
     vi.mocked(getTablePageData).mockResolvedValue({ tables: [table(1, true)], waitingVisits: [], recentSessions: [] });
-    expect(await render({ state: "available" })).toContain("現在、空き卓はありません。");
+    expect(await render({ state: "available" })).toContain("該当する営業卓はありません。");
     fixture.database = null;
     vi.mocked(getTablePageData).mockResolvedValue({ tables: [], waitingVisits: [], recentSessions: [] });
     const html = await render();
     expect(html).toContain("データベースに接続できません。");
     expect(html).toContain("空き卓</span><strong>—<small>");
   });
+  it("rejects another store session or table URL instead of rendering its controls", async () => {
+    await expect(TableWorkspace({mode:"session",target:"other-store-session"})).rejects.toMatchObject({digest:"NEXT_HTTP_ERROR_FALLBACK;404"});
+    await expect(TableWorkspace({mode:"start",target:"other-store-table"})).rejects.toMatchObject({digest:"NEXT_HTTP_ERROR_FALLBACK;404"});
+    expect(getTablePageData).toHaveBeenCalledWith(fixture.database,staff.storeId);
+  });
+  it("checks manager authority before loading table settings", async () => {
+    vi.mocked(requireRole).mockImplementation(async roles => {if(!roles.includes(staff.role))throw Error("FORBIDDEN");return staff;});
+    await expect(TableWorkspace({mode:"settings"})).rejects.toThrow("FORBIDDEN");
+    expect(getTablePageData).not.toHaveBeenCalled();
+  });
+
 });

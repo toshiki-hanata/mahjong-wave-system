@@ -32,7 +32,7 @@ function QuickReceptionEntry({ requestId, initialName, onNext }: { requestId: st
       <DraftStatus dirty={dirty} pending={pending} />
       <input type="hidden" name="requestId" value={requestId} />
       <label htmlFor="quick-reception-name">新しいお客さんのお名前・呼び名</label>
-      <p id="quick-reception-help">紙の名簿にいる方は、先に上の検索で登録済みか確認してください。会員番号は自動で発行し、公開設定はOFFで登録します。</p>
+      <p id="quick-reception-help">紙の名簿にいる方は、先に登録済みのお客さんの検索で確認してください。会員番号は自動で発行し、公開設定はOFFで登録します。</p>
       <input id="quick-reception-name" name="internalName" disabled={pending || !hydrated} required maxLength={120} autoComplete="off" value={name} onChange={(event) => { setName(event.target.value); setConfirmed(false); }} aria-describedby={`quick-reception-help${state.fieldError ? " quick-reception-error" : ""}`} aria-invalid={Boolean(state.fieldError)} />
       {state.fieldError && <p id="quick-reception-error" className="visit-action-error" role="alert">{state.fieldError}</p>}
       {state.message && <p className="visit-action-error" role="alert">{state.message}</p>}

@@ -9,7 +9,7 @@ import "@/features/daily-reports/reports.css";
 
 function SetupLinks() {
   return <nav className="business-links" aria-label="関連する画面">
-    <Link prefetch={false} className="button button-secondary" href="/admin/visits">受付・勤務参加へ</Link>
+    <Link prefetch={false} className="button button-secondary" href="/admin/reception/staff">勤務参加・私用来店へ</Link>
     <Link prefetch={false} className="button button-secondary" href="/admin/schedules">シフト作成へ</Link>
     <Link prefetch={false} className="button button-secondary" href="/admin/customers">会員名簿・顧客登録へ</Link>
   </nav>;

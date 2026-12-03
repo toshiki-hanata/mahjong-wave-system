@@ -2,6 +2,7 @@
 import { requireStaffActionPermit } from "@/lib/auth/staff-action-permit";
 
 import { Prisma } from "@prisma/client";
+import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requireRole } from "@/lib/auth/current-staff";
 import { prisma } from "@/lib/prisma";
@@ -16,6 +17,7 @@ import { changeTableMembers, TableMembersChangedError, TableMemberUnavailableErr
 export type TableActionState = { message?: string; success?: boolean };
 
 function revalidateTables() {
+  revalidatePath("/admin", "layout");
   revalidatePath("/admin/tables");
   revalidatePath("/admin");
   revalidatePath("/admin/business-days");
@@ -43,7 +45,7 @@ export async function changeTableMembersAction(_previous: TableActionState, form
     throw error;
   }
   revalidateTables();
-  return { success: true, message: "席を変更しました。次の半荘から新しい席で入力できます。" };
+  redirect("/admin/tables/session/"+encodeURIComponent(parsed.data.sessionId));
 }
 
 export async function createTableAction(_previous: TableActionState, formData: FormData): Promise<TableActionState> {
@@ -104,7 +106,8 @@ export async function startTableSessionAction(_previous: TableActionState, formD
   if (!parsed.success) return { message: "異なる来店中顧客を4人選択してください。席番号は1〜4を指定します。" };
   if (!prisma) return { message: "データベースへ接続できません。" };
   await requireStaffActionPermit(staff);
-  try { await startTableSession(prisma, parsed.data.tableId, parsed.data.seats, { storeId: staff.storeId, staffId: staff.id }); }
+  let sessionId: string;
+  try { sessionId = await startTableSession(prisma, parsed.data.tableId, parsed.data.seats, { storeId: staff.storeId, staffId: staff.id }); }
   catch (error) {
     if (error instanceof BusinessDayClosedError || error instanceof BusinessDayNotFoundError) return { message: "先に「営業開始・終了」画面から営業を開始してください。" };
     if (error instanceof InvalidTableSessionStateError) return { message: "今回の営業で受け付けたお客さんを選択してください。" };
@@ -118,7 +121,7 @@ export async function startTableSessionAction(_previous: TableActionState, formD
     throw error;
   }
   revalidateTables();
-  return { success: true, message: "4人で卓を開始しました。" };
+  redirect("/admin/tables/session/"+encodeURIComponent(sessionId));
 }
 
 export async function endTableSessionAction(_previous: TableActionState, formData: FormData): Promise<TableActionState> {
@@ -136,5 +139,5 @@ export async function endTableSessionAction(_previous: TableActionState, formDat
     throw error;
   }
   revalidateTables();
-  return { success: true, message: "卓を解放し、4人を待機中へ戻しました。" };
+  redirect("/admin/tables?notice=ended");
 }

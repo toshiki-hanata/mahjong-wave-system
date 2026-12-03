@@ -6,11 +6,12 @@ import { useEffect, useRef, useState } from "react";
 import { logoutAction } from "@/app/admin/actions";
 
 const navigation: Array<{ label: string; icon: string; href: string; count?: string; unavailable?: boolean }> = [
-  { label: "ダッシュボード", icon: "◈", href: "/admin" },
+  { label: "営業ホーム", icon: "◈", href: "/admin" },
   { label: "営業開始・終了", icon: "◷", href: "/admin/business-days" },
   { label: "卓・対局", icon: "▦", href: "/admin/tables" },
   { label: "顧客管理", icon: "♙", href: "/admin/customers" },
-  { label: "受付・来店中", icon: "●", href: "/admin/visits" },
+  { label: "お客さんの受付", icon: "●", href: "/admin/reception" },
+  { label: "来店中・退店", icon: "●", href: "/admin/visits" },
   { label: "スタッフ成績・本数", icon: "♙", href: "/admin/staff-games" },
   { label: "会計", icon: "￥", href: "#accounting", unavailable: true },
 ];

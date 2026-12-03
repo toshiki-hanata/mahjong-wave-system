@@ -55,8 +55,8 @@ function ResultsEntry({ sessionId, sequence, idempotencyKey, players, rule, init
     {correction && <label className="game-correction-reason">訂正理由（必須）<small>顧客の個人情報やパスワードなどの秘密情報は記載しないでください。</small><input name="reason" required maxLength={500} value={reason} onChange={e => setReason(e.target.value)} disabled={locked} /></label>}
     {state.message && <p className="game-entry-error" role="alert">{state.message}</p>}
     {state.needsRefresh && <button className="button button-secondary" type="button" onClick={() => window.location.reload()}>入力を控えて最新の画面を開く</button>}
-    <div className="game-save-actions">{!correction && <button className="button button-primary game-submit" type="submit" name="afterSave" value="next" disabled={locked || !valid}>{pending ? "保存中…" : "順位を保存して次の半荘へ"}</button>}{correction && <button className="button button-primary game-submit" type="submit" name="afterSave" value="detail" disabled={locked || !valid}>{pending ? "保存中…" : "訂正版を保存"}</button>}</div>
-    <p className="game-form-note">{correction ? "訂正は理由と履歴を残します。" : "保存すると同じメンバーの次の半荘へ進みます。交代・卓終了は卓画面から操作できます。"}</p>
+    <div className="game-save-actions">{!correction && <><button className="button button-primary game-submit" type="submit" name="afterSave" value="table" disabled={locked || !valid}>{pending ? "保存中…" : "順位を保存"}</button><button className="button button-secondary" type="submit" name="afterSave" value="next" disabled={locked || !valid}>保存して次の半荘へ</button></>}{correction && <button className="button button-primary game-submit" type="submit" name="afterSave" value="detail" disabled={locked || !valid}>{pending ? "保存中…" : "訂正版を保存"}</button>}</div>
+    <p className="game-form-note">{correction ? "訂正は理由と履歴を残します。" : "保存するとこの卓の操作画面へ戻ります。同じメンバーで続ける場合は「保存して次の半荘へ」も使えます。"}</p>
   </form>;
 }
 export function NewGameForm(props: Props & { seatingToken: string }) { return <ResultsEntry {...props} />; }

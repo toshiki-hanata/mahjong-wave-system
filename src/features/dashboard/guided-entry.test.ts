@@ -1,0 +1,26 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { renderToStaticMarkup } from "react-dom/server";
+import type { OperationalDashboardData } from "./get-dashboard-data";
+const fixture=vi.hoisted(()=>({ data:null as unknown, staff:vi.fn(), open:vi.fn(), close:vi.fn(), permit:vi.fn() }));
+vi.mock("@/lib/prisma",()=>({prisma:{}}));
+vi.mock("@/lib/auth/current-staff",()=>({requireStaff:fixture.staff,requireRole:fixture.staff}));
+vi.mock("./get-dashboard-data",()=>({getDashboardData:async()=>fixture.data}));
+vi.mock("@/features/rankings/ranking-queries",()=>({hasRankingParticipants:async()=>false}));
+vi.mock("@/features/points/rewards-panels",()=>({PointReviewAlert:()=>null}));
+vi.mock("next/navigation",()=>({redirect:(url:string)=>{throw Error("REDIRECT:"+url);}}));
+vi.mock("next/cache",()=>({revalidatePath:vi.fn()}));
+vi.mock("@/lib/auth/staff-action-permit",()=>({requireStaffActionPermit:fixture.permit}));
+vi.mock("@/features/business-days/business-day-service",async original=>({...await original<typeof import("@/features/business-days/business-day-service")>(),openBusinessDay:fixture.open,closeBusinessDay:fixture.close}));
+import AdminHome from "@/app/admin/(protected)/page";
+import { openBusinessDayAction, closeBusinessDayAction } from "@/app/admin/(protected)/business-days/actions";
+const data:OperationalDashboardData={source:"database",currentDay:{id:"day-own",label:"2026-12-01",openedAt:new Date("2026-12-01T00:00Z"),timezone:"Asia/Tokyo",freeGamePriceYen:2500},tables:[],recentGames:[],waiting:2,playing:4,activeTables:1,availableTables:2,metrics:{games:1,revenueYen:2500,customers:4}};
+beforeEach(()=>{vi.clearAllMocks();fixture.data=data;fixture.staff.mockResolvedValue({id:"staff-own",storeId:"store-own",name:"架空スタッフ",storeTimezone:"Asia/Tokyo",role:"STAFF",sessionVersion:0});fixture.permit.mockResolvedValue(undefined);fixture.open.mockResolvedValue({replayed:false});fixture.close.mockResolvedValue({replayed:false});});
+describe("guided operations entry",()=>{
+ it("sends a closed store to opening without automatically opening it",async()=>{fixture.data={...data,currentDay:null};await expect(AdminHome({searchParams:Promise.resolve({})})).rejects.toThrow("REDIRECT:/admin/business-days/start");expect(fixture.open).not.toHaveBeenCalled();});
+ it("keeps an already open day across midnight and shows only four task entrances",async()=>{const html=renderToStaticMarkup(await AdminHome({searchParams:Promise.resolve({})}));expect(html).toContain("営業ホーム");for(const url of ["/admin/reception","/admin/tables","/admin/visits","/admin/business-days/close"])expect(html).toContain('href="'+url+'"');expect(html).not.toContain("今回の最近の結果");expect(html).not.toContain("現在の卓");expect(fixture.open).not.toHaveBeenCalled();expect(fixture.close).not.toHaveBeenCalled();});
+ it("shows a database failure instead of treating it as a closed store",async()=>{fixture.data=null;expect(renderToStaticMarkup(await AdminHome({searchParams:Promise.resolve({})}))).toContain("営業状況を取得できません");});
+ it("checks authentication before showing any operational entrances",async()=>{fixture.staff.mockRejectedValue(Error("REDIRECT:/admin/login"));await expect(AdminHome({searchParams:Promise.resolve({})})).rejects.toThrow("REDIRECT:/admin/login");});
+ it("opens only after a valid explicit submission and redirects after saving",async()=>{const form=new FormData();form.set("requestKey",crypto.randomUUID());await expect(openBusinessDayAction({},form)).rejects.toThrow("REDIRECT:/admin");expect(fixture.permit).toHaveBeenCalledOnce();expect(fixture.open).toHaveBeenCalledWith({},expect.any(String),{storeId:"store-own",staffId:"staff-own"});});
+ it("does not open for a malformed request",async()=>{expect(await openBusinessDayAction({},new FormData())).toHaveProperty("message");expect(fixture.open).not.toHaveBeenCalled();});
+ it("requires close confirmation and redirects only after the close completes",async()=>{const form=new FormData();form.set("businessDayId","day-own");expect(await closeBusinessDayAction({},form)).toHaveProperty("message");expect(fixture.close).not.toHaveBeenCalled();form.set("confirmed","on");await expect(closeBusinessDayAction({},form)).rejects.toThrow("REDIRECT:/admin/business-days/complete");expect(fixture.close).toHaveBeenCalledWith({},"day-own",{storeId:"store-own",staffId:"staff-own"});});
+});

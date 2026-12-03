@@ -3,6 +3,7 @@ import { requireStaffActionPermit } from "@/lib/auth/staff-action-permit";
 
 import { z } from "zod";
 import { Prisma } from "@prisma/client";
+import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requireRole, requireStaff } from "@/lib/auth/current-staff";
 import { prisma } from "@/lib/prisma";
@@ -44,10 +45,10 @@ export async function openBusinessDayAction(_previous: BusinessDayActionState, f
   if (!key.success || !prisma) return { message: "営業開始の情報を確認できません。画面を更新してください。" };
   await requireStaffActionPermit(staff);
   try {
-    const result = await openBusinessDay(prisma, key.data, { storeId: staff.storeId, staffId: staff.id });
+    await openBusinessDay(prisma, key.data, { storeId: staff.storeId, staffId: staff.id });
     refreshBusinessPages();
-    return { success: true, message: result.replayed ? "営業開始は処理済みです。現在の状態を確認してください。" : "営業を開始しました。来店受付へ進んでください。" };
   } catch (error) { return errorState(error); }
+  redirect("/admin");
 }
 
 export async function closeBusinessDayAction(_previous: BusinessDayActionState, formData: FormData): Promise<BusinessDayActionState> {
@@ -57,10 +58,10 @@ export async function closeBusinessDayAction(_previous: BusinessDayActionState, 
   if (formData.get("confirmed") !== "on") return { message: "本数・売上と退店状況の確認欄を選択してください。" };
   await requireStaffActionPermit(staff);
   try {
-    const result = await closeBusinessDay(prisma, id.data, { storeId: staff.storeId, staffId: staff.id });
+    await closeBusinessDay(prisma, id.data, { storeId: staff.storeId, staffId: staff.id });
     refreshBusinessPages();
-    return { success: true, message: result.replayed ? "この営業は終了済みです。" : "営業を終了しました。お疲れさまでした。" };
   } catch (error) { return errorState(error); }
+  redirect("/admin/business-days/complete");
 }
 
 export async function updateFreeGamePriceAction(_previous: BusinessDayActionState, formData: FormData): Promise<BusinessDayActionState> {

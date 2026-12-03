@@ -32,3 +32,6 @@
 .member-recovery { padding-left: 1.2rem; }
 .member-recovery code { overflow-wrap: anywhere; font-size: 14px; user-select: all; }
 .member-portal .business-links { flex-wrap: wrap; }
+
+/* Purpose-specific screens and phone-size touch targets. */
+.guided-entry{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:24px 0}.guided-entry>a{display:flex;flex-direction:column;justify-content:center;gap:10px;min-height:126px;padding:22px;background:#fff;border:1px solid #dbe6dd;border-radius:12px;color:#294d3c;text-decoration:none;overflow-wrap:anywhere}.guided-entry strong{font-size:20px}.guided-entry span{font-size:14px;line-height:1.7;color:#596a60}.guided-entry>a:hover{border-color:#39765b;background:#f0f7f2}.guided-entry>a:focus-visible{outline:3px solid #39765b;outline-offset:3px}@media(max-width:680px){.guided-entry{grid-template-columns:1fr}.guided-entry>a{min-height:96px;padding:18px}.operation-flow-nav>a{min-height:44px;display:inline-flex;align-items:center}}

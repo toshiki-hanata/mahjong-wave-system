@@ -39,6 +39,7 @@ export async function quickReceptionAction(_previous: QuickReceptionState, formD
   await requireStaffActionPermit(staff);
   try {
     const customer = await registerAndCheckIn(prisma, parsed.data, { storeId: staff.storeId, staffId: staff.id });
+    revalidatePath("/admin", "layout");
     revalidatePath("/admin/visits");
     revalidatePath("/admin/customers");
     revalidatePath("/admin/tables");
@@ -76,6 +77,7 @@ export async function checkInVisitAction(_previous: VisitActionState, formData: 
     throw error;
   }
 
+  revalidatePath("/admin", "layout");
   revalidatePath("/admin/visits");
   revalidatePath("/admin/tables");
   revalidatePath("/admin");
@@ -107,5 +109,5 @@ export async function checkOutVisitAction(_previous: VisitActionState, formData:
   revalidatePath("/admin/visits");
   revalidatePath("/admin/tables");
   revalidatePath("/admin");
-  redirect("/admin/visits?notice=checked-out"+(process.env.CHECKOUT_POINTS_ENABLED==="true"?"&receipt="+encodeURIComponent(parsed.data.visitId):""));
+  redirect("/admin/visits/complete/"+encodeURIComponent(parsed.data.visitId));
 }

@@ -77,7 +77,8 @@ describe("ranking visibility follows explicit customer consent", () => {
       fixture.participating = participating;
       const dashboard = renderToStaticMarkup(await AdminDashboardPage({ searchParams: Promise.resolve({}) }));
       const customer = renderToStaticMarkup(await CustomerDetailPage({ params: Promise.resolve({ id: "fixture-customer" }) }));
-      expect(dashboard.includes('href="/admin/rankings"')).toBe(participating);
+      expect(dashboard).toContain("営業ホーム");
+      expect(dashboard).not.toContain('href="/admin/rankings"');
       expect(customer.includes('href="/admin/rankings?period=all&amp;metric=scoreTotal"')).toBe(participating);
       expect(customer).toContain("通算成績");
       expect(customer).toContain("最近の対局");
