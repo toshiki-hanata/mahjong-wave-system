@@ -6,6 +6,6 @@ describe("user-approved management-MFA release gate", () => {
   });
   it("preserves local verification and does not pretend an isolated build is an approved deployment", () => {
     expect(() => assertPilotReleaseReady({ NODE_ENV: "production" })).not.toThrow();
-    expect(() => assertPilotReleaseReady({ VERCEL_ENV: "preview" })).not.toThrow();
+    expect(() => assertPilotReleaseReady({ VERCEL_ENV: "preview" })).toThrow("営業機能");
   });
 });
