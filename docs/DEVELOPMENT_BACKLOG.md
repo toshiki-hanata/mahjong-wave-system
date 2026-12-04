@@ -513,4 +513,4 @@
 - [x] 開始画面の紛らわしい戻り先を整理し、未営業の終了URLを開始へ案内。終了前の残タスクは対象の卓・退店確認へ直接遷移する。
 - [x] 受付の案内・戻り先を目的別へ統一し、登録前の卓移動を外す。勤務参加終了と通常退店の完了表示も区別する。
 - [x] 全体640件/66未実行、集中20件、型を含むbuild/lint成功、全依存/本番依存audit0。DB/schema/migration/計算は変更しない。
-- [ ] 最新ソースのChrome/WebKit操作と公開先確認。[画面構成](GUIDED_OPERATIONS.md)。実スマホの通し操作は未確認。
+- [x] ソース662ad93のHTTPS隔離環境でChrome/WebKit各37項目・390px/JavaScriptエラー0。通常Previewと固定URLへ反映し、HTTP122項目、既存STAFF5画面/権限拒否とOWNER10画面の読取成功。既存QR/MFA・業務データを保持。[画面構成](GUIDED_OPERATIONS.md)。実スマホの通し操作は未確認。
