@@ -30,6 +30,7 @@ export async function VisitWorkspace({ searchParams, mode = "list" }: VisitsPage
   const query = normalizeCustomerSearchTerm(first(params.q));
   if (mode === "list" && query) mode = "search";
   const title = { list: "来店中・退店", search: "登録済みのお客さんを受付", new: "初めてのお客さんを登録・受付", staff: "スタッフの勤務参加・私用来店" }[mode];
+  const guidance = { list: "来店中の方を確認し、退店する方の「退店へ」を押してください。", search: "お名前・会員番号で検索し、該当する方の「来店受付」を押してください。", new: "お名前を入力して登録・受付します。登録済みの方は検索から受付してください。", staff: "勤務参加か私用来店を選んで受付します。切り替える場合は現在の参加を終了してください。" }[mode];
   const notice = first(params.notice);
   const [visits, counts, customers, availableStaff] = await Promise.all([
     mode === "new" ? Promise.resolve([]) : getOpenVisits(prisma, staff.storeId),
@@ -47,15 +48,15 @@ export async function VisitWorkspace({ searchParams, mode = "list" }: VisitsPage
       <div>
         <p className="eyebrow">STORE OPERATIONS</p>
         <h1>{title}</h1>
-        <p className="visits-subtitle">行う操作をこの画面で完了し、次の画面へ進めます。</p>
+        <p className="visits-subtitle">{guidance}</p>
       </div>
-      <Link className="button button-secondary" href="/admin/tables" prefetch={false}>卓に配置する →</Link>
+      {mode === "list" && <Link className="button button-secondary" href="/admin/tables" prefetch={false}>卓に配置する →</Link>}
     </header>
 
-    <nav className="operation-flow-nav" aria-label="戻る・次の操作"><Link href="/admin" prefetch={false}>営業ホーム</Link><Link href="/admin/reception" prefetch={false}>受付メニュー</Link>{mode !== "list" && <Link href="/admin/visits" prefetch={false}>来店中・退店</Link>}</nav>
+    <nav className="operation-flow-nav" aria-label="戻る・次の操作">{mode === "list" ? <><Link href="/admin" prefetch={false}>営業ホームへ戻る</Link><Link href="/admin/reception" prefetch={false}>お客さんを受付する</Link></> : <Link href="/admin/reception" prefetch={false}>受付メニューへ戻る</Link>}</nav>
     {notice === "staff-guest-joined" && <p className="visit-notice" role="status">私用の会員情報で来店受付しました。</p>}
     {notice === "staff-joined" && <p className="visit-notice" role="status">スタッフを待機に追加しました。卓画面で席を選択できます。</p>}
-    {notice === "checked-out" && <p className="visit-notice" role="status">チェックアウトしました。</p>}
+    {notice === "checked-out" && <p className="visit-notice" role="status">退店が完了しました。</p>}
     {notice==="checked-out"&&process.env.CHECKOUT_POINTS_ENABLED==="true"&&prisma&&first(params.receipt)&&<StaffCheckoutNotice database={prisma} actor={{storeId:staff.storeId,staffId:staff.id,sessionVersion:staff.sessionVersion}} visitId={first(params.receipt)}/>}
     {!prisma && <p className="visit-notice" role="status">データベースに接続できません。</p>}
 
@@ -90,7 +91,7 @@ export async function VisitWorkspace({ searchParams, mode = "list" }: VisitsPage
     {mode === "staff" && <section className="panel business-panel"><h2>スタッフの勤務参加・私用来店</h2><p>当日のシフトは営業開始時に勤務として待機へ追加します。シフトがない日の参加は、勤務か私用かを選んでください。既に来店・参加中なら、一度終了してから切り替えます。</p>{staffModesEnabled()&&(staff.role==="OWNER"||staff.role==="MANAGER")&&<p><Link href="/admin/staff-games/setup" prefetch={false}>スタッフ登録・私用会員の連携へ</Link></p>}<StaffParticipationForm key={"staff-join-"+(first(params.changed)||"initial")} modesEnabled={staffModesEnabled()} requestKey={staffRequestKey} staff={availableStaff.map(person=>{const working=visits.some(v=>v.customer.participantStaffId===person.id),privateVisit=person.privateCustomerId?visits.some(v=>v.customer.id===person.privateCustomerId):false;return{...person,alreadyParticipating:working||privateVisit,currentMode:working?"WORK":privateVisit?"CUSTOMER":null};})} /><Link className="text-link" href="/admin/staff-games">スタッフ成績・参加本数へ →</Link></section>}
 
     {mode === "list" && <section className="visit-open-section" aria-labelledby="open-visits-title">
-      <div className="visit-section-heading visit-list-heading"><div><h2 id="open-visits-title">来店・スタッフ参加一覧</h2><p>日付をまたいだ未退店Visitも表示します。</p></div><span className="visit-open-count">{counts?.total ?? 0}名</span></div>
+      <div className="visit-section-heading visit-list-heading"><div><h2 id="open-visits-title">来店・スタッフ参加一覧</h2><p>退店・参加終了が済んでいない方を表示します。日付が変わっても引き継ぎます。</p></div><span className="visit-open-count">{counts?.total ?? 0}名</span></div>
       <div className="visit-status-columns">
         {[{ status: VisitStatus.WAITING, visits: waitingVisits }, { status: VisitStatus.PLAYING, visits: playingVisits }].map((group) => <section className="panel visit-status-panel" key={group.status}>
           <header><h3>{statusLabel[group.status]}</h3><span>{group.visits.length}</span></header>

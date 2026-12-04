@@ -20,11 +20,12 @@ export async function BusinessDayWorkspace({ mode: requested = "auto" }: { mode?
   const blocked = data.openVisits > 0 || data.activeTables > 0;
   const now = new Date();
   if (requested === "start" && current) redirect("/admin");
+  if (requested === "close" && !current) redirect("/admin/business-days/start");
   if (requested === "settings" && !canCorrect) await requireRole(["OWNER", "MANAGER"]);
   const mode = requested === "auto" ? current ? "close" : "start" : requested;
   return <div className="page-content business-page">
     <header className="business-heading"><p className="eyebrow">STORE OPERATIONS</p><h1>{{start:"営業を開始する",close:"営業を終了する",history:"営業履歴",settings:"フリー料金の設定"}[mode]}</h1><p>開始から終了までが1営業日。深夜0時を過ぎても同じ営業として記録します。</p></header>
-    <nav className="operation-flow-nav" aria-label="戻る・関連する操作"><Link href="/admin" prefetch={false}>営業ホーム</Link><Link href="/admin/business-days/history" prefetch={false}>営業履歴</Link>{canCorrect && <Link href="/admin/business-days/settings" prefetch={false}>料金設定</Link>}</nav>
+    <nav className="operation-flow-nav" aria-label="戻る・関連する操作">{mode !== "start" && <Link href={current ? "/admin" : "/admin/business-days/start"} prefetch={false}>{current ? "営業ホームへ戻る" : "営業開始へ戻る"}</Link>}<Link href="/admin/business-days/history" prefetch={false}>営業履歴</Link>{canCorrect && <Link href="/admin/business-days/settings" prefetch={false}>料金設定</Link>}</nav>
     {(mode === "start" || mode === "close") && <section className="panel business-panel">
       <span className={`business-badge${current ? " is-open" : ""}`}>{current ? "営業中" : "営業していません"}</span>
       <h2>{current ? `${current.label} 開始の営業` : "準備ができたら営業を開始"}</h2>
